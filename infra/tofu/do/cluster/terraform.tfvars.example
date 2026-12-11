@@ -1,0 +1,13 @@
+# The scripts in scripts/do pass every value (defaults in scripts/do/lib.sh, your overrides
+# in ~/.polyclave/do.env, versions from versions.lock). This file is only a reference
+# for running tofu by hand: copy it to terraform.tfvars, which Git ignores.
+region           = "sfo3"
+name             = "polyclave"
+vpc_ip_range     = "10.200.0.0/20"
+node_size        = "s-4vcpu-8gb"
+node_min         = 3
+node_max         = 4
+postgres_size    = "db-s-1vcpu-2gb"
+k8s_minor        = "1.36"
+postgres_version = "17"
+backups_bucket   = "polyclave-backups-CHANGE-ME"

@@ -22,3 +22,19 @@ jobs:
         run: |
           pip install --quiet yamllint
           yamllint -d '{extends: relaxed, rules: {line-length: {max: 160}}}' .
+  opentofu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: 1.13.11
+      - name: tofu fmt
+        run: tofu fmt -check -recursive infra/tofu
+      - name: tofu validate
+        run: |
+          for d in infra/tofu/do/bootstrap infra/tofu/do/cluster; do
+            echo "== $d"
+            tofu -chdir="$d" init -backend=false -input=false >/dev/null
+            tofu -chdir="$d" validate
+          done
