@@ -1,0 +1,18 @@
+# secrets and local state
+.env
+*.env.local
+.secrets_generated
+compose/LibreChat/
+
+# backups and editors
+*.bak
+*.bak-*
+.DS_Store
+.idea/
+.vscode/
+
+# infrastructure state
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
