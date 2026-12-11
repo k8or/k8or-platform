@@ -1,0 +1,12 @@
+# Architecture decision records
+
+Each significant decision, with its context, the choice made and its consequences. New records get the next number; superseded records stay, marked as superseded.
+
+- [0001 Domain-neutral core with Domain Packs](0001-domain-neutral-core-with-domain-packs.md)
+- [0002 LibreChat as the workspace](0002-librechat-as-the-workspace.md)
+- [0003 LiteLLM gateway in front of every model](0003-litellm-gateway-in-front-of-every-model.md)
+- [0004 OpenTofu for cloud, Argo CD for cluster, Ansible for nodes](0004-opentofu-for-cloud-argo-cd-for-cluster-ansible-for-nodes.md)
+- [0005 DigitalOcean first, EKS second, GPUs as node pools](0005-digitalocean-first-eks-second-gpus-as-node-pools.md)
+- [0006 Cilium on DigitalOcean, Calico in the lab](0006-cilium-on-digitalocean-calico-in-the-lab.md)
+- [0007 No first-party endpoints outside the allowlist](0007-no-first-party-endpoints-outside-the-allowlist.md)
+- [0008 Training-ready decision records from day one](0008-training-ready-decision-records-from-day-one.md)
