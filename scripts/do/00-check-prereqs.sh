@@ -54,8 +54,12 @@ echo "    Your VPCs (the new one uses $PC_VPC_RANGE; it must not overlap these):
 doctl vpcs list --format Name,Region,IPRange --no-header | sed 's/^/      /'
 # simple overlap guard: same first two numbers (for example 10.200) as an existing VPC
 prefix="$(printf '%s' "$PC_VPC_RANGE" | cut -d. -f1-2)."
-if doctl vpcs list --format IPRange --no-header | grep -q "^${prefix//./\\.}"; then
-  fail "a VPC already uses ${prefix}x.x. Set PC_VPC_RANGE in do.env to another range."
+# our own VPC (made by an earlier run) is not a collision
+OWN_VPC="$PC_NAME-$PC_REGION"
+if doctl vpcs list --format Name,IPRange --no-header | awk -v own="$OWN_VPC" '$1!=own{print $2}' | grep -q "^${prefix//./\\.}"; then
+  fail "another VPC already uses ${prefix}x.x. Set PC_VPC_RANGE in do.env to another range."
+elif doctl vpcs list --format Name --no-header | grep -qx "$OWN_VPC"; then
+  ok "VPC $OWN_VPC already exists from an earlier run (managed by OpenTofu)"
 fi
 
 echo
@@ -64,4 +68,3 @@ if [ "$FAILED" -eq 0 ]; then
 else
   die "$FAILED check(s) failed. Fix them and run this again."
 fi
-
