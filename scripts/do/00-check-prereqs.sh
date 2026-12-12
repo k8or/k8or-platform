@@ -8,7 +8,7 @@ set -euo pipefail
 FAILED=0
 
 say "Tools"
-for c in git tofu doctl kubectl; do
+for c in git tofu doctl kubectl jq; do
   if command -v "$c" >/dev/null 2>&1; then ok "$c found"; else fail "$c not found"; fi
 done
 load_versions
@@ -35,11 +35,13 @@ if doctl compute region list --format Slug,Available --no-header | awk -v r="$PC
   ok "region $PC_REGION is available"
 else fail "region $PC_REGION is not available"; fi
 
-k8s_slug="$(doctl kubernetes options versions --format Slug --no-header | grep "^${K8S_MINOR_DO}\." | head -1 || true)"
+# doctl 2.x has no --format on "kubernetes options", so these two read JSON with jq
+k8s_offered="$(doctl kubernetes options versions -o json 2>/dev/null | jq -r '.. | objects | .slug? // empty')"
+k8s_slug="$(printf '%s\n' "$k8s_offered" | grep "^${K8S_MINOR_DO}\." | head -1 || true)"
 if [ -n "$k8s_slug" ]; then ok "Kubernetes $K8S_MINOR_DO is offered (newest patch: $k8s_slug)"
-else fail "Kubernetes $K8S_MINOR_DO is not offered. Offered now: $(doctl kubernetes options versions --format Slug --no-header | tr '\n' ' ')"; fi
+else fail "Kubernetes $K8S_MINOR_DO is not offered. Offered now: $(printf '%s ' $k8s_offered)"; fi
 
-if doctl kubernetes options sizes --format Slug --no-header | grep -qx "$PC_NODE_SIZE"; then
+if doctl kubernetes options sizes -o json 2>/dev/null | jq -r '.. | objects | .slug? // empty' | grep -qx "$PC_NODE_SIZE"; then
   price="$(doctl compute size list --format Slug,PriceMonthly --no-header | awk -v s="$PC_NODE_SIZE" '$1==s{print $2}')"
   ok "node size $PC_NODE_SIZE is offered, \$${price:-?} a month per node ($PC_NODE_MIN to $PC_NODE_MAX nodes)"
 else fail "node size $PC_NODE_SIZE is not offered for Kubernetes"; fi
@@ -62,3 +64,4 @@ if [ "$FAILED" -eq 0 ]; then
 else
   die "$FAILED check(s) failed. Fix them and run this again."
 fi
+
