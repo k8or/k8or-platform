@@ -1,0 +1,114 @@
+locals {
+  tags = [var.name, "managed-by-opentofu"]
+}
+
+# ------------------------------------------------------------------ network
+resource "digitalocean_vpc" "main" {
+  name     = "${var.name}-${var.region}"
+  region   = var.region
+  ip_range = var.vpc_ip_range
+}
+
+# ------------------------------------------------------------------ Kubernetes
+# Newest patch of the pinned minor at creation time. Later patch upgrades are
+# deliberate (ignore_changes below), never a side effect of a plan.
+data "digitalocean_kubernetes_versions" "pinned" {
+  version_prefix = "${var.k8s_minor}."
+}
+
+resource "digitalocean_kubernetes_cluster" "main" {
+  name          = "${var.name}-do"
+  region        = var.region
+  version       = data.digitalocean_kubernetes_versions.pinned.latest_version
+  vpc_uuid      = digitalocean_vpc.main.id
+  ha            = var.ha_control_plane
+  auto_upgrade  = false
+  surge_upgrade = true
+  tags          = local.tags
+
+  maintenance_policy {
+    day        = "sunday"
+    start_time = "09:00" # UTC, 1 a.m. Pacific
+  }
+
+  node_pool {
+    name       = "general"
+    size       = var.node_size
+    auto_scale = true
+    min_nodes  = var.node_min
+    max_nodes  = var.node_max
+    labels = {
+      "polyclave.com/pool" = "general"
+    }
+    tags = local.tags
+  }
+
+  lifecycle {
+    ignore_changes = [version, node_pool[0].node_count]
+  }
+}
+
+# ------------------------------------------------------------------ PostgreSQL (LiteLLM, Keycloak)
+resource "digitalocean_database_cluster" "postgres" {
+  name                 = "${var.name}-pg"
+  engine               = "pg"
+  version              = var.postgres_version
+  size                 = var.postgres_size
+  region               = var.region
+  node_count           = 1
+  private_network_uuid = digitalocean_vpc.main.id
+  tags                 = local.tags
+}
+
+# only the cluster may connect
+resource "digitalocean_database_firewall" "postgres" {
+  cluster_id = digitalocean_database_cluster.postgres.id
+
+  rule {
+    type  = "k8s"
+    value = digitalocean_kubernetes_cluster.main.id
+  }
+}
+
+resource "digitalocean_database_db" "app" {
+  for_each   = toset(["litellm", "keycloak"])
+  cluster_id = digitalocean_database_cluster.postgres.id
+  name       = each.key
+}
+
+resource "digitalocean_database_user" "app" {
+  for_each   = toset(["litellm", "keycloak"])
+  cluster_id = digitalocean_database_cluster.postgres.id
+  name       = each.key
+
+  # The API reports default user settings that the provider then tries to "correct"
+  # with an update the API rejects (400: missing user_settings). We set no settings
+  # for PostgreSQL users, so never plan changes to them.
+  lifecycle {
+    ignore_changes = [settings]
+  }
+}
+
+# ------------------------------------------------------------------ object storage (Velero backups)
+resource "digitalocean_spaces_bucket" "backups" {
+  name   = var.backups_bucket
+  region = var.region
+  acl    = "private"
+
+  versioning {
+    enabled = true
+  }
+}
+
+# ------------------------------------------------------------------ group everything in the DO console
+resource "digitalocean_project" "polyclave" {
+  name        = "Polyclave"
+  description = "Polyclave platform on DigitalOcean, managed by OpenTofu."
+  purpose     = "Web Application"
+  environment = "Production"
+  resources = [
+    digitalocean_kubernetes_cluster.main.urn,
+    digitalocean_database_cluster.postgres.urn,
+    digitalocean_spaces_bucket.backups.urn,
+  ]
+}

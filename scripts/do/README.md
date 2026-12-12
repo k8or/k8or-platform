@@ -1,0 +1,50 @@
+# Scripts: DigitalOcean
+
+Phase 1 of the v0.2 plan: a Kubernetes cluster, managed PostgreSQL and storage on DigitalOcean, built by OpenTofu from [`infra/tofu/do`](../../infra/tofu/do/README.md).
+
+Every script says on its first line whether it is **READ-ONLY** or **CHANGES** something. Scripts that change something list the changes and ask first; `AUTO_APPROVE=1` skips the question (except deletion, which always asks you to type the name). Run them from the repo root, in Git Bash on Windows or a terminal on Linux or macOS.
+
+## Run order
+
+| Script | Kind | What it does |
+| --- | --- | --- |
+| `00-check-prereqs.sh` | READ-ONLY | Checks tools, your settings file, the token, the region, the pinned Kubernetes version, the node size and its price, and VPC overlaps |
+| `10-create-state-bucket.sh` | CHANGES | Creates the private Spaces bucket that holds the OpenTofu state. Once. |
+| `20-plan-cluster.sh` | READ-ONLY | Shows what would be created or changed, and saves that plan |
+| `21-apply-cluster.sh` | CHANGES, COSTS MONEY | Carries out the saved plan, nothing else. About 10 minutes for a new cluster |
+| `30-verify-cluster.sh` | READ-ONLY | Phase 1 exit test: nodes Ready, Kubernetes version, system pods, PostgreSQL online. Writes `~/.polyclave/kubeconfig-do` |
+| `use-cluster.sh` | READ-ONLY | `source` it to point kubectl in your shell at the cluster |
+| `90-destroy-cluster.sh` | CHANGES, DELETES DATA | Deletes the cluster, database and VPC to stop charges. Asks you to type the cluster name |
+
+Step-by-step guide from a fresh clone: [`docs/deploy-do.md`](../../docs/deploy-do.md).
+
+To change the cluster later (for example a new Kubernetes minor in `versions.lock`): make a branch, edit, run `20-plan-cluster.sh`, read the plan, run `21-apply-cluster.sh` and `30-verify-cluster.sh` from the branch, and merge through a pull request only once the exit test passes ([how we work](../../CONTRIBUTING.md#how-we-work)).
+
+## Tools
+
+| Tool | Windows (PowerShell) | Linux or macOS |
+| --- | --- | --- |
+| OpenTofu 1.13.11 or newer | `winget install OpenTofu.Tofu` | [opentofu.org/docs/intro/install](https://opentofu.org/docs/intro/install/) |
+| doctl | `winget install DigitalOcean.Doctl` | [docs.digitalocean.com/reference/doctl/how-to/install](https://docs.digitalocean.com/reference/doctl/how-to/install/) |
+| kubectl | `winget install Kubernetes.kubectl` | [kubernetes.io/docs/tasks/tools](https://kubernetes.io/docs/tasks/tools/) |
+| jq | `winget install jqlang.jq` | your package manager |
+
+Open a new Git Bash window after installing so the tools are on your path.
+
+## Settings file
+
+Your keys and names live in `~/.polyclave/do.env`, outside the repo:
+
+```bash
+mkdir -p ~/.polyclave
+cp scripts/do/do.env.example ~/.polyclave/do.env
+chmod 600 ~/.polyclave/do.env      # Linux and macOS
+```
+
+Fill in the token, the Spaces key, a state passphrase of 16 or more characters, and two bucket names with your own suffix. Store the passphrase in your password manager: the state cannot be read without it.
+
+Cluster settings (region, names, node size and count, VPC range, database size) have their defaults in one place, `load_env` in [`lib.sh`](lib.sh). Override any of them in `do.env`; every script and every OpenTofu run picks them up from there.
+
+## What it costs
+
+`00-check-prereqs.sh` prints the current monthly price of one node from the DigitalOcean API. The cluster runs 3 nodes and may scale to 4. PostgreSQL (`db-s-1vcpu-2gb`) and Spaces are billed on top; check the DigitalOcean pricing page for those. The control plane itself is free while high availability stays off. `90-destroy-cluster.sh` stops the charges.

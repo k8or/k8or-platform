@@ -1,0 +1,121 @@
+# shellcheck shell=bash
+# lib.sh — shared helpers for the DigitalOcean scripts. Sourced, never run directly.
+# Works in Git Bash on Windows, Linux and macOS.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[1]:-$0}")" && pwd)"
+REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck disable=SC2034  # used by the scripts that source this file
+TOFU_DO_DIR="$REPO_DIR/infra/tofu/do"
+PC_HOME="${PC_HOME:-$HOME/.polyclave}"
+ENV_FILE="${POLYCLAVE_ENV:-$PC_HOME/do.env}"
+PLAN_DIR="$PC_HOME/plans"
+# shellcheck disable=SC2034
+KUBECONFIG_DO="$PC_HOME/kubeconfig-do"
+
+say()  { printf '\n==> %s\n' "$*"; }
+ok()   { printf '    ok    %s\n' "$*"; }
+warn() { printf '    WARN  %s\n' "$*"; }
+fail() { printf '    FAIL  %s\n' "$*"; FAILED=$((${FAILED:-0} + 1)); }
+die()  { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
+
+# confirm "question" -> returns 0 on y/Y. AUTO_APPROVE=1 answers yes.
+confirm() {
+  [ "${AUTO_APPROVE:-0}" = "1" ] && return 0
+  local a
+  read -r -p "$1 [y/N] " a
+  [[ "$a" =~ ^[Yy]$ ]]
+}
+
+need_cmd() { command -v "$1" >/dev/null 2>&1 || die "$1 not found. See scripts/do/README.md, Tools."; }
+
+# timer "label" seconds_elapsed -> prints a one-line elapsed clock (mm:ss) in place
+timer() { printf '\r    %s ... %02d:%02d ' "$1" $(($2 / 60)) $(($2 % 60)); }
+
+load_versions() {
+  [ -f "$REPO_DIR/versions.lock" ] || die "versions.lock not found in $REPO_DIR"
+  # shellcheck disable=SC1091
+  . "$REPO_DIR/versions.lock"
+}
+
+# Loads ~/.polyclave/do.env and exports what the tools expect.
+load_env() {
+  [ -f "$ENV_FILE" ] || die "$ENV_FILE not found. Copy scripts/do/do.env.example there and fill it in."
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) : ;;  # Windows has no Unix file modes
+    *)
+      # characters 5-10 of ls -l are the group and other permissions
+      if [ "$(ls -l "$ENV_FILE" | cut -c5-10)" != "------" ]; then
+        die "$ENV_FILE is readable by others. Run: chmod 600 $ENV_FILE"
+      fi ;;
+  esac
+  set -a
+  # shellcheck disable=SC1090
+  . "$ENV_FILE"
+  set +a
+  local v
+  for v in DIGITALOCEAN_TOKEN SPACES_ACCESS_KEY_ID SPACES_SECRET_ACCESS_KEY TF_VAR_state_passphrase PC_STATE_BUCKET PC_BACKUPS_BUCKET; do
+    [ -n "${!v:-}" ] || die "$v is empty in $ENV_FILE"
+  done
+  # Cluster settings: the defaults below are the only place they are defined.
+  # Override any of them in do.env. Every script and every OpenTofu run reads them from here.
+  PC_REGION="${PC_REGION:-sfo3}"
+  PC_NAME="${PC_NAME:-polyclave}"
+  PC_VPC_RANGE="${PC_VPC_RANGE:-10.200.0.0/20}"
+  PC_NODE_SIZE="${PC_NODE_SIZE:-s-4vcpu-8gb}"
+  PC_NODE_MIN="${PC_NODE_MIN:-3}"
+  PC_NODE_MAX="${PC_NODE_MAX:-4}"
+  PC_POSTGRES_SIZE="${PC_POSTGRES_SIZE:-db-s-1vcpu-2gb}"
+  CLUSTER_NAME="$PC_NAME-do"
+  PG_NAME="$PC_NAME-pg"
+  export DIGITALOCEAN_ACCESS_TOKEN="$DIGITALOCEAN_TOKEN"   # name doctl reads
+  export AWS_ACCESS_KEY_ID="$SPACES_ACCESS_KEY_ID"         # names the S3 state backend reads
+  export AWS_SECRET_ACCESS_KEY="$SPACES_SECRET_ACCESS_KEY"
+  export PC_REGION CLUSTER_NAME PG_NAME
+  mkdir -p "$PLAN_DIR"
+}
+
+# Every -var the cluster stack needs, in one place. Usage: tofu ... plan "${TOFU_VARS[@]}"
+set_tofu_vars() {
+  # shellcheck disable=SC2034  # read by the scripts that source this file
+  TOFU_VARS=(
+    -var "region=$PC_REGION"
+    -var "name=$PC_NAME"
+    -var "vpc_ip_range=$PC_VPC_RANGE"
+    -var "node_size=$PC_NODE_SIZE"
+    -var "node_min=$PC_NODE_MIN"
+    -var "node_max=$PC_NODE_MAX"
+    -var "postgres_size=$PC_POSTGRES_SIZE"
+    -var "k8s_minor=$K8S_MINOR_DO"
+    -var "postgres_version=$DO_POSTGRES_VERSION"
+    -var "backups_bucket=$PC_BACKUPS_BUCKET"
+  )
+}
+
+# Backend settings for a stack's state in Spaces, kept outside the repo.
+write_backend_config() {
+  local file="$PC_HOME/backend-do.hcl"
+  cat > "$file" <<EOF
+bucket    = "$PC_STATE_BUCKET"
+endpoints = { s3 = "https://$PC_REGION.digitaloceanspaces.com" }
+EOF
+  printf '%s' "$file"
+}
+
+# Pins provider checksums for Windows, Linux and macOS the first time a stack is initialized,
+# so the committed .terraform.lock.hcl works on every machine and in CI.
+lock_providers() {
+  local dir="$1"
+  if ! grep -q 'h1:' "$dir/.terraform.lock.hcl" 2>/dev/null || [ "$(grep -c 'h1:' "$dir/.terraform.lock.hcl")" -lt 3 ]; then
+    say "Recording provider checksums for Windows, Linux and macOS in $(basename "$dir")/.terraform.lock.hcl"
+    tofu -chdir="$dir" providers lock -platform=windows_amd64 -platform=linux_amd64 -platform=darwin_arm64 -platform=darwin_amd64 >/dev/null
+    echo "    Commit this file on your branch: it pins the provider exactly."
+  fi
+}
+
+# tofu_version_ok MIN -> true when installed OpenTofu is MIN or newer (major.minor.patch)
+tofu_version_ok() {
+  local have
+  have="$(tofu version 2>/dev/null | head -1 | sed -E 's/[^0-9]*([0-9]+\.[0-9]+\.[0-9]+).*/\1/')"
+  [ -n "$have" ] || return 1
+  [ "$(printf '%s\n%s\n' "$1" "$have" | sort -V | head -1)" = "$1" ]
+}

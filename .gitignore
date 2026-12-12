@@ -15,4 +15,7 @@ compose/LibreChat/
 *.tfstate
 *.tfstate.*
 .terraform/
-.terraform.lock.hcl
+*.tfplan
+*.tfvars
+!*.tfvars.example
+# .terraform.lock.hcl is committed on purpose: it pins provider checksums

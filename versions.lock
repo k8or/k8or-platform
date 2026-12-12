@@ -1,0 +1,34 @@
+# versions.lock — every pinned version Polyclave uses. Never "latest".
+# Scripts source this file (plain KEY=VALUE). Change a version on a branch, test it,
+# then merge through a pull request. Check each upstream release page before bumping.
+# Policy: mirror and pin (ADR 0009). Images and charts get exact digests when they are
+# mirrored into ghcr.io/polyclave, starting with the first charts in Phase 2.
+
+# ---------------------------------------------------------------- tools (your machine)
+OPENTOFU_VERSION=1.13.11        # github.com/opentofu/opentofu/releases; minimum, newer patch is fine
+DO_PROVIDER_VERSION=2.111.0     # github.com/digitalocean/terraform-provider-digitalocean; exact, also in .terraform.lock.hcl
+
+# ---------------------------------------------------------------- Kubernetes, per cloud
+# Minor version only: the cluster takes the newest patch of this minor when it is created,
+# and never upgrades by itself. Change the minor here, plan, apply.
+K8S_MINOR_DO=1.36               # check with: doctl kubernetes options versions
+K8S_MINOR_AWS=                  # Phase 7
+K8S_MINOR_AZURE=                # later
+K8S_MINOR_GOOGLE=               # later
+
+# ---------------------------------------------------------------- DigitalOcean managed services
+DO_POSTGRES_VERSION=17          # check with: doctl databases options versions
+
+# ---------------------------------------------------------------- workspace (single-machine release)
+LIBRECHAT_REF=v0.8.5            # git tag of github.com/danny-avila/LibreChat; upgrade before Phase 5
+
+# Default Claude models shown in the workspace picker
+ANTHROPIC_MODELS=claude-opus-5-5,claude-sonnet-5-5,claude-fable-5-2
+
+# ---------------------------------------------------------------- platform charts (filled in Phase 2 onward)
+# ARGOCD_CHART_VERSION=
+# ENVOY_GATEWAY_CHART_VERSION=
+# CERT_MANAGER_CHART_VERSION=
+# EXTERNAL_DNS_CHART_VERSION=
+# KEYCLOAK_CHART_VERSION=
+# LITELLM_VERSION=
