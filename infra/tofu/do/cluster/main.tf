@@ -80,6 +80,13 @@ resource "digitalocean_database_user" "app" {
   for_each   = toset(["litellm", "keycloak"])
   cluster_id = digitalocean_database_cluster.postgres.id
   name       = each.key
+
+  # The API reports default user settings that the provider then tries to "correct"
+  # with an update the API rejects (400: missing user_settings). We set no settings
+  # for PostgreSQL users, so never plan changes to them.
+  lifecycle {
+    ignore_changes = [settings]
+  }
 }
 
 # ------------------------------------------------------------------ object storage (Velero backups)
