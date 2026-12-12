@@ -27,6 +27,7 @@ To change the cluster later (for example a new Kubernetes minor in `versions.loc
 | OpenTofu 1.13.11 or newer | `winget install OpenTofu.Tofu` | [opentofu.org/docs/intro/install](https://opentofu.org/docs/intro/install/) |
 | doctl | `winget install DigitalOcean.Doctl` | [docs.digitalocean.com/reference/doctl/how-to/install](https://docs.digitalocean.com/reference/doctl/how-to/install/) |
 | kubectl | `winget install Kubernetes.kubectl` | [kubernetes.io/docs/tasks/tools](https://kubernetes.io/docs/tasks/tools/) |
+| jq | `winget install jqlang.jq` | your package manager |
 
 Open a new Git Bash window after installing so the tools are on your path.
 

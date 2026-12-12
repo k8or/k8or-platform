@@ -12,6 +12,10 @@ Every script says whether it is **READ-ONLY** or **CHANGES** something, and the 
 - A computer with Git Bash (Windows), or a terminal (Linux or macOS).
 - About 10 minutes for the cluster to be created.
 
+## Where to run this
+
+Any machine with the tools below works. We recommend a small admin server in the cloud, so the tools and keys live in one place and you can work from any laptop or phone over SSH: [`scripts/admin/`](../scripts/admin/README.md) builds one in four scripts and installs every tool, which replaces steps 1 and 2.
+
 ## 1. Install the tools
 
 | Tool | Windows (PowerShell) | Linux or macOS |
@@ -20,6 +24,7 @@ Every script says whether it is **READ-ONLY** or **CHANGES** something, and the 
 | OpenTofu 1.13.11 or newer | `winget install OpenTofu.Tofu` | [opentofu.org/docs/intro/install](https://opentofu.org/docs/intro/install/) |
 | doctl | `winget install DigitalOcean.Doctl` | [docs.digitalocean.com/reference/doctl/how-to/install](https://docs.digitalocean.com/reference/doctl/how-to/install/) |
 | kubectl | `winget install Kubernetes.kubectl` | [kubernetes.io/docs/tasks/tools](https://kubernetes.io/docs/tasks/tools/) |
+| jq | `winget install jqlang.jq` | your package manager |
 
 On Windows, open a new Git Bash window afterward so it finds the tools.
 
@@ -97,6 +102,8 @@ The state bucket is kept, so you can build again later with step 6.
 | `the token was refused` | The token is wrong, expired, or missing a scope. Make a new one (step 3). |
 | `Kubernetes 1.xx is not offered` | DigitalOcean has retired that version. The message lists the ones offered; ask in an issue before changing `versions.lock` yourself. |
 | `a VPC already uses ...` | Set `PC_VPC_RANGE` in `do.env` to a range you do not use, such as `10.210.0.0/20`. |
+| `region has insufficient capacity for requested cluster for slug` during step 6 | DigitalOcean is out of that node type in the region for now. Pick a similar size (list them with `doctl kubernetes options sizes -o json \| jq -r '.. \| objects \| .slug? // empty' \| grep 8gb`), set `PC_NODE_SIZE` in `do.env`, then run `00`, `20` and `21` again. Everything already created stays; only the rest is added. |
+| `doctl` commands you type return errors, but the scripts work | The scripts read your token from `do.env`; your shell does not. Run `doctl auth init` once and paste the token. |
 | `BucketAlreadyExists` during step 6 | Someone else has that bucket name. Change the suffix in `do.env`. |
 | `the saved plan is more than an hour old` | Run `20-plan-cluster.sh` again, read it, then apply. |
 | Anything else | Open an issue with the full output of `00-check-prereqs.sh` and the failing script. Remove any keys from it first. |
