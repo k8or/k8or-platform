@@ -1,2 +1,2 @@
 {{- /* The shared HTTPS entry point, its certificate issuers and the HTTP-to-HTTPS redirect. */}}
-{{- include "polyclave.localApp" (dict "root" . "name" "gateway" "namespace" "polyclave-gateway" "wave" "2") }}
+{{- include "polyclave.localApp" (dict "root" . "name" "gateway" "namespace" "polyclave-gateway" "wave" "3") }}

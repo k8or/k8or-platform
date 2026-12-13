@@ -46,7 +46,7 @@ jobs:
         with:
           version: v4.3.3
       - name: helm lint
-        run: helm lint platform/apps platform/charts/gateway platform/charts/hello
+        run: helm lint platform/apps platform/charts/gateway platform/charts/hello platform/charts/identity
       - name: render and validate against Kubernetes and CRD schemas
         run: |
           curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
@@ -54,7 +54,35 @@ jobs:
           helm template polyclave-platform platform/apps --namespace argocd > rendered/apps.yaml
           helm template gateway platform/charts/gateway --namespace polyclave-gateway > rendered/gateway.yaml
           helm template hello platform/charts/hello --namespace hello > rendered/hello.yaml
-          ./kubeconform -summary -strict -kubernetes-version 1.36.0 \
+          helm template identity platform/charts/identity --namespace keycloak > rendered/identity.yaml
+          kubectl kustomize platform/vendor/keycloak-operator > rendered/keycloak-operator.yaml
+          # schemas for Keycloak resources, from the vendored operator CRDs
+          mkdir -p schemas
+          python3 - <<'PY'
+          import glob, json, yaml
+          for f in glob.glob("platform/vendor/keycloak-operator/*/*-v1.yml"):
+              c = yaml.safe_load(open(f))
+              kind = c["spec"]["names"]["kind"].lower()
+              for v in c["spec"]["versions"]:
+                  json.dump(v["schema"]["openAPIV3Schema"], open(f"schemas/{kind}_{v['name']}.json", "w"))
+          PY
+          ./kubeconform -summary -strict -kubernetes-version 1.36.0 -skip CustomResourceDefinition \
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            rendered/*.yaml
+            -schema-location 'schemas/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            rendered/*.yaml platform/secrets/*/*.yaml
+      - name: every secret in Git is encrypted
+        run: |
+          for f in platform/secrets/*/*.sops.yaml; do
+            [ -e "$f" ] || continue
+            python3 - "$f" <<'PY'
+          import sys, yaml
+          doc = yaml.safe_load(open(sys.argv[1]))
+          assert "sops" in doc, f"{sys.argv[1]}: not a SOPS file"
+          for t in doc["spec"]["secretTemplates"]:
+              for section in ("stringData", "data"):
+                  for k, v in (t.get(section) or {}).items():
+                      assert str(v).startswith("ENC["), f"{sys.argv[1]}: {t['name']}.{k} is in plain text"
+          print("ok", sys.argv[1])
+          PY
+          done

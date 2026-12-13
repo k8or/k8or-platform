@@ -15,7 +15,12 @@ load_versions
 load_env
 use_cluster
 kubectl get crd applications.argoproj.io >/dev/null 2>&1 || die "Argo CD is not installed. Run: bash scripts/do/40-install-argocd.sh"
-kubectl -n external-dns get secret digitalocean-dns >/dev/null 2>&1 || die "DNS secret missing. Run: bash scripts/do/41-create-dns-secret.sh"
+if ls "$REPO_DIR"/platform/secrets/do/*.sops.yaml >/dev/null 2>&1; then
+  kubectl -n sops-secrets-operator get secret sops-age-key >/dev/null 2>&1 \
+    || die "encrypted secrets need the age key in the cluster. Run: bash scripts/do/60-setup-sops.sh"
+else
+  kubectl -n external-dns get secret digitalocean-dns >/dev/null 2>&1 || die "DNS secret missing. Run: bash scripts/do/41-create-dns-secret.sh"
+fi
 
 REPO_URL="$(apps_value git.repoURL)"
 REVISION="${PC_GIT_REVISION:-$(git -C "$REPO_DIR" branch --show-current)}"
@@ -40,8 +45,7 @@ cat <<EOF
 This will CHANGE the cluster $CLUSTER_NAME:
   - root Application polyclave-platform: $REPO_URL, path platform/apps,
     revision $REVISION${CURRENT:+ (now: $CURRENT)}, cloud do, domain $PC_DOMAIN
-Argo CD then installs or updates: envoy-gateway, cert-manager, external-dns, gateway, hello,
-and argocd itself. The first run creates a DigitalOcean load balancer (monthly charge).
+Argo CD then installs or updates every component in platform/apps, argocd itself included. The first run creates a DigitalOcean load balancer (monthly charge).
 EOF
 confirm "Deploy?" || { echo "Aborted, nothing changed."; exit 0; }
 
@@ -82,7 +86,8 @@ while :; do
   fi
   total="$(jq '.items | length' <<<"$json")"
   good="$(jq '[.items[] | select(.status.sync.status=="Synced" and .status.health.status=="Healthy")] | length' <<<"$json")"
-  [ "$total" -ge 7 ] && [ "$good" -eq "$total" ] && break
+  expected=$(( $(find "$REPO_DIR/platform/apps/templates" -name '*.yaml' | wc -l) + 1 ))
+  [ "$total" -ge "$expected" ] && [ "$good" -eq "$total" ] && break
   [ "$SECONDS" -ge 1200 ] && { echo; kubectl -n argocd get applications; die "not all components are healthy after 20 minutes."; }
   timer "$good of $total healthy" "$SECONDS"
   sleep 10

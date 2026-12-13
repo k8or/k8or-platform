@@ -1,0 +1,24 @@
+# Set by the app of apps (platform/apps): cloud and domain.
+cloud: do
+domain: polyclave.com
+
+keycloak:
+  image: ghcr.io/polyclave/mirror/keycloak/keycloak:26.8.2
+  # Admin console: only through a tunnel from the admin server (scripts/do/62-keycloak-admin.sh)
+  adminUrl: http://localhost:8180
+
+# Managed PostgreSQL port per cloud (host, user and password come from the secret keycloak-db)
+db:
+  port:
+    do: 25060
+
+realm: polyclave
+
+# The first platform administrator. Signs in with a one-time password (in the secret
+# keycloak-realm, shown by 62-keycloak-admin.sh), then must set a new password and an
+# authenticator app before reaching anything.
+admin:
+  username: rajmarsmarni
+  email: rajmarsmarni@gmail.com
+  firstName: Raj Mars
+  lastName: Marni

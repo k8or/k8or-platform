@@ -32,3 +32,25 @@ configs:
       type: helm
       url: ghcr.io/polyclave/charts
       enableOCI: "true"
+  params:
+    # TLS ends at the Gateway; Argo CD serves plain HTTP inside the cluster.
+    server.insecure: true
+  rbac:
+    # Nobody gets rights by default; Keycloak group platform-admins gets full rights.
+    policy.default: ""
+    policy.csv: |
+      g, platform-admins, role:admin
+    scopes: "[groups]"
+
+server:
+  # Argo CD at argocd.<domain> through the shared Gateway (address set by platform/apps).
+  httproute:
+    enabled: true
+    annotations:
+      polyclave.com/dns: "true"
+    parentRefs:
+      - group: gateway.networking.k8s.io
+        kind: Gateway
+        name: polyclave
+        namespace: polyclave-gateway
+        sectionName: https

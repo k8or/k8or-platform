@@ -1,5 +1,5 @@
 # external-dns on DigitalOcean: writes records in DigitalOcean DNS with a Domains-only token
-# (secret digitalocean-dns, created by scripts/do/41-create-dns-secret.sh).
+# (secret do-dns-token, decrypted from platform/secrets/do/ by sops-secrets-operator).
 provider:
   name: digitalocean
 txtOwnerId: polyclave-do
@@ -7,5 +7,5 @@ env:
   - name: DO_TOKEN
     valueFrom:
       secretKeyRef:
-        name: digitalocean-dns
+        name: do-dns-token
         key: token

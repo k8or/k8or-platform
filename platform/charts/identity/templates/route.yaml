@@ -1,0 +1,27 @@
+# Public route for sign-in only: the realm endpoints and their page resources.
+# The admin console (/admin) has no public route; it is reached through a tunnel.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: keycloak
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    polyclave.com/dns: "true"
+spec:
+  parentRefs:
+    - name: polyclave
+      namespace: polyclave-gateway
+      sectionName: https
+  hostnames:
+    - {{ printf "auth.%s" .Values.domain | quote }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /realms/
+        - path:
+            type: PathPrefix
+            value: /resources/
+      backendRefs:
+        - name: keycloak-service
+          port: 8080

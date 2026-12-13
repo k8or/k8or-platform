@@ -1,0 +1,2 @@
+{{- /* Keycloak at auth.<domain>, the polyclave realm and its clients (platform/charts/identity). */}}
+{{- include "polyclave.localApp" (dict "root" . "name" "identity" "namespace" "keycloak" "wave" "3") }}

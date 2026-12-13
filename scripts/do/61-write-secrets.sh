@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# 61-write-secrets.sh  [CHANGES REPO FILES, READ-ONLY elsewhere]
+# Writes the platform's secrets for DigitalOcean as encrypted files in platform/secrets/do/,
+# ready to commit. Each file is a SopsSecret that sops-secrets-operator turns into Kubernetes
+# Secrets inside the cluster. Never prints a secret value.
+#   do-dns-token          DO_DNS_TOKEN from do.env, for external-dns and cert-manager
+#   keycloak-db           PostgreSQL host, user and password for Keycloak (read from OpenTofu)
+#   keycloak-bootstrap-admin  Keycloak's own admin login (generated once)
+#   keycloak-realm        Argo CD's client secret and your first sign-in password (generated once)
+#   argocd-oidc           the same client secret, for Argo CD
+# Generated values are kept on re-runs; a file is rewritten only when its content changes.
+set -euo pipefail
+# shellcheck source=lib.sh
+. "$(dirname "$0")/lib.sh"
+need_cmd sops
+need_cmd tofu
+need_cmd python3
+load_versions
+load_env
+set_tofu_vars
+[ -f "$REPO_DIR/.sops.yaml" ] || die "no .sops.yaml. Run: bash scripts/do/60-setup-sops.sh"
+[ -f "$PC_HOME/age.key" ] || die "no age key at $PC_HOME/age.key. Run: bash scripts/do/60-setup-sops.sh"
+[ -n "${DO_DNS_TOKEN:-}" ] || die "DO_DNS_TOKEN is empty in $ENV_FILE."
+export SOPS_AGE_KEY_FILE="$PC_HOME/age.key"
+
+say "Reading database details from OpenTofu (read-only)"
+DIR="$TOFU_DO_DIR/cluster"
+tofu -chdir="$DIR" init -input=false -reconfigure -backend-config="$(write_backend_config)" >/dev/null
+TOFU_JSON="$(mktemp)"; chmod 600 "$TOFU_JSON"
+trap 'rm -f "$TOFU_JSON"' EXIT
+tofu -chdir="$DIR" output -json > "$TOFU_JSON"
+ok "read outputs of the cluster stack"
+
+cat <<EOF
+
+This will CHANGE files in the repo: create or update platform/secrets/do/*.sops.yaml
+(encrypted; commit them on your branch). Nothing in the cluster or the cloud changes.
+EOF
+confirm "Write the encrypted secrets?" || { echo "Aborted, nothing changed."; exit 0; }
+
+cd "$REPO_DIR"
+TOFU_JSON="$TOFU_JSON" python3 - <<'PY'
+import json, os, secrets, string, subprocess, sys, tempfile, yaml
+
+out_dir = "platform/secrets/do"
+os.makedirs(out_dir, exist_ok=True)
+tofu = json.load(open(os.environ["TOFU_JSON"]))
+
+def gen(n=32):
+    alphabet = string.ascii_letters + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(n))
+
+def existing(path):
+    """Decrypted content of an existing file, or None."""
+    if not os.path.exists(path):
+        return None
+    r = subprocess.run(["sops", "--decrypt", path], capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f"cannot decrypt {path}: {r.stderr.strip()}")
+    return yaml.safe_load(r.stdout)
+
+def keep(old, secret_name, key, fresh):
+    """Reuse a generated value from the existing file, if there is one."""
+    if old:
+        for t in old["spec"]["secretTemplates"]:
+            if t["name"] == secret_name and key in t.get("stringData", {}):
+                return t["stringData"][key]
+    return fresh
+
+def sops_secret(name, namespace, templates):
+    return {"apiVersion": "isindir.github.com/v1alpha3", "kind": "SopsSecret",
+            "metadata": {"name": name, "namespace": namespace},
+            "spec": {"secretTemplates": templates}}
+
+def write(filename, doc):
+    path = f"{out_dir}/{filename}"
+    old = existing(path)
+    if old is not None:
+        old.pop("sops", None)
+        if old == doc:
+            print(f"    ok    {path} unchanged")
+            return
+    fd, plain = tempfile.mkstemp(suffix=".yaml")
+    try:
+        with os.fdopen(fd, "w") as f:
+            yaml.safe_dump(doc, f, sort_keys=False)
+        enc = subprocess.run(["sops", "--encrypt", "--filename-override", path,
+                              "--input-type", "yaml", "--output-type", "yaml", plain],
+                             capture_output=True, text=True)
+        if enc.returncode != 0:
+            sys.exit(f"sops failed for {path}: {enc.stderr.strip()}")
+        header = "# Encrypted with SOPS (age). Written by scripts/do/61-write-secrets.sh; do not edit by hand.\n"
+        open(path, "w").write(header + enc.stdout)
+        print(f"    ok    {path} {'updated' if old is not None else 'created'}")
+    finally:
+        os.remove(plain)
+
+dns = os.environ["DO_DNS_TOKEN"]
+for ns in ("external-dns", "cert-manager"):
+    write(f"dns-{ns}.sops.yaml", sops_secret("do-dns-token", ns, [
+        {"name": "do-dns-token", "stringData": {"token": dns}}]))
+
+kc_path = f"{out_dir}/keycloak.sops.yaml"
+kc_old = existing(kc_path)
+argocd_secret = keep(kc_old, "keycloak-realm", "argocd-client-secret", gen(40))
+write("keycloak.sops.yaml", sops_secret("keycloak", "keycloak", [
+    {"name": "keycloak-db", "stringData": {
+        "host": tofu["postgres_private_host"]["value"],
+        "username": "keycloak",
+        "password": tofu["postgres_passwords"]["value"]["keycloak"]}},
+    {"name": "keycloak-bootstrap-admin", "stringData": {
+        "username": "admin",
+        "password": keep(kc_old, "keycloak-bootstrap-admin", "password", gen(32))}},
+    {"name": "keycloak-realm", "stringData": {
+        "argocd-client-secret": argocd_secret,
+        "admin-first-password": keep(kc_old, "keycloak-realm", "admin-first-password", gen(20))}},
+]))
+
+write("argocd-oidc.sops.yaml", sops_secret("argocd-oidc", "argocd", [
+    {"name": "argocd-oidc",
+     "labels": {"app.kubernetes.io/part-of": "argocd"},
+     "stringData": {"clientSecret": argocd_secret}}]))
+PY
+
+say "Checking that no value is stored in plain text"
+bad=0
+for f in platform/secrets/do/*.sops.yaml; do
+  python3 - "$f" <<'PY' || bad=1
+import sys, yaml
+doc = yaml.safe_load(open(sys.argv[1]))
+for t in doc["spec"]["secretTemplates"]:
+    for section in ("stringData", "data"):
+        for k, v in (t.get(section) or {}).items():
+            if not str(v).startswith("ENC["):
+                sys.exit(f"    FAIL  {sys.argv[1]}: {t['name']}.{k} is not encrypted")
+print(f"    ok    {sys.argv[1]} fully encrypted")
+PY
+done
+[ "$bad" -eq 0 ] || die "a value is not encrypted. Do not commit; check .sops.yaml."
+
+cat <<EOF
+
+Commit on your branch:
+  git add .sops.yaml platform/secrets/do
+  git commit -m "Encrypted secrets for Phase 3"
+  git push
+Then: bash scripts/do/42-deploy-platform.sh
+EOF

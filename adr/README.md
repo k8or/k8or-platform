@@ -12,3 +12,4 @@ Each significant decision, with its context, the choice made and its consequence
 - [0008 Training-ready decision records from day one](0008-training-ready-decision-records-from-day-one.md)
 - [0009 Mirror and pin open-source components](0009-mirror-and-pin-open-source-components.md)
 - [0010 GitOps layout and the HTTPS entry point](0010-gitops-and-https-entry-point.md)
+- [0011 Secrets in Git and sign-in with Keycloak](0011-secrets-and-sign-in.md)

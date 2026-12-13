@@ -1,0 +1,83 @@
+# The polyclave realm, imported once when Keycloak first starts. Later changes are made in
+# the admin console or by a new import (the operator does not re-import an existing realm).
+# Secret values come from the secret keycloak-realm through placeholders, never from Git.
+apiVersion: k8s.keycloak.org/v2beta1
+kind: KeycloakRealmImport
+metadata:
+  name: {{ .Values.realm }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  keycloakCRName: keycloak
+  placeholders:
+    ARGOCD_CLIENT_SECRET:
+      secret:
+        name: keycloak-realm
+        key: argocd-client-secret
+    ADMIN_FIRST_PASSWORD:
+      secret:
+        name: keycloak-realm
+        key: admin-first-password
+  realm:
+    realm: {{ .Values.realm }}
+    displayName: Polyclave
+    enabled: true
+    sslRequired: external
+    registrationAllowed: false
+    resetPasswordAllowed: false
+    loginWithEmailAllowed: true
+    duplicateEmailsAllowed: false
+    bruteForceProtected: true
+    permanentLockout: false
+    failureFactor: 5
+    passwordPolicy: "length(14) and notUsername and notEmail"
+    otpPolicyType: totp
+    otpPolicyAlgorithm: HmacSHA1
+    otpPolicyDigits: 6
+    otpPolicyPeriod: 30
+    groups:
+      - name: platform-admins
+    users:
+      - username: {{ .Values.admin.username }}
+        email: {{ .Values.admin.email }}
+        firstName: {{ .Values.admin.firstName | quote }}
+        lastName: {{ .Values.admin.lastName | quote }}
+        enabled: true
+        emailVerified: true
+        groups:
+          - platform-admins
+        # first sign-in: set a new password and an authenticator app
+        requiredActions:
+          - UPDATE_PASSWORD
+          - CONFIGURE_TOTP
+        credentials:
+          - type: password
+            value: "${ADMIN_FIRST_PASSWORD}"
+            temporary: true
+    clients:
+      - clientId: argocd
+        name: Argo CD
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        clientAuthenticatorType: client-secret
+        secret: "${ARGOCD_CLIENT_SECRET}"
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        implicitFlowEnabled: false
+        serviceAccountsEnabled: false
+        rootUrl: {{ printf "https://argocd.%s" .Values.domain }}
+        redirectUris:
+          - {{ printf "https://argocd.%s/auth/callback" .Values.domain }}
+        webOrigins:
+          - {{ printf "https://argocd.%s" .Values.domain }}
+        protocolMappers:
+          # group names (not paths) in the token, as "groups", for Argo CD's RBAC
+          - name: groups
+            protocol: openid-connect
+            protocolMapper: oidc-group-membership-mapper
+            config:
+              claim.name: groups
+              full.path: "false"
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"

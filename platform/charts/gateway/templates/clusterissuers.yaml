@@ -15,9 +15,9 @@ spec:
     solvers:
       - dns01:
           digitalocean:
-            # Domains-only token, in the cert-manager namespace (scripts/do/41-create-dns-secret.sh)
+            # Domains-only token in the cert-manager namespace, decrypted from platform/secrets/do/
             tokenSecretRef:
-              name: digitalocean-dns
+              name: do-dns-token
               key: token
 {{- end }}
 {{- end }}

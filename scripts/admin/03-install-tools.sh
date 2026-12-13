@@ -17,6 +17,7 @@ ARGOCD_VERSION=3.6.6
 SOPS_VERSION=3.13.3
 GH_VERSION=2.107.0
 CRANE_VERSION=0.22.1      # copies container images into our mirror
+K9S_VERSION=0.60.0        # terminal dashboard for the cluster
 
 die() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 ok()  { printf '    ok    %s\n' "$*"; }
@@ -29,7 +30,8 @@ This will CHANGE this server:
   - install from Ubuntu: git curl unzip jq make tmux shellcheck yamllint age python3-yaml bash-completion
   - install into /usr/local/bin, checksum-verified:
       OpenTofu $TOFU_VERSION, doctl $DOCTL_VERSION, kubectl $KUBECTL_VERSION, helm $HELM_VERSION,
-      argocd $ARGOCD_VERSION, sops $SOPS_VERSION, gh $GH_VERSION, crane $CRANE_VERSION
+      argocd $ARGOCD_VERSION, sops $SOPS_VERSION, gh $GH_VERSION, crane $CRANE_VERSION,
+      k9s $K9S_VERSION
   - add shell completion for kubectl, helm, doctl, gh and argocd
 Tools already at these versions are left alone.
 MSG
@@ -141,6 +143,16 @@ if ! have crane "$CRANE_VERSION" crane version; then
   ok "installed"
 fi
 
+echo "==> k9s $K9S_VERSION"
+if ! have k9s "$K9S_VERSION" k9s version --short; then
+  f="k9s_Linux_amd64.tar.gz"
+  fetch "https://github.com/derailed/k9s/releases/download/v$K9S_VERSION/$f"
+  fetch "https://github.com/derailed/k9s/releases/download/v$K9S_VERSION/checksums.sha256"
+  verify "$f" checksums.sha256
+  tar xzf "$f" k9s && install -m 755 k9s /usr/local/bin/k9s
+  ok "installed"
+fi
+
 echo "==> Shell completion"
 for t in kubectl helm doctl gh argocd; do
   case "$t" in
@@ -162,6 +174,7 @@ Installed versions:
   $(sops --version 2>/dev/null | head -1)
   $(gh --version | head -1)
   crane $(crane version)
+  k9s $(k9s version --short 2>/dev/null | grep -i version | awk '{print $2}')
 
 Next, as yourself (no sudo):  bash 04-setup-github.sh
 MSG

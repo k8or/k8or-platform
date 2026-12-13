@@ -15,9 +15,13 @@ Every script says on its first line whether it is **READ-ONLY** or **CHANGES** s
 | `30-verify-cluster.sh` | READ-ONLY | Phase 1 exit test: nodes Ready, Kubernetes version, system pods, PostgreSQL online. Writes `~/.polyclave/kubeconfig-do` |
 | `use-cluster.sh` | READ-ONLY | `source` it to point kubectl in your shell at the cluster |
 | `40-install-argocd.sh` | CHANGES the cluster | Phase 2: installs Argo CD once, from our chart mirror |
-| `41-create-dns-secret.sh` | CHANGES the cluster | Phase 2: puts the Domains-only token into the cluster for external-dns and cert-manager |
+| `41-create-dns-secret.sh` | CHANGES the cluster | Phase 2 only: puts the Domains-only token into the cluster (Phase 3 replaces it with an encrypted file) |
 | `42-deploy-platform.sh` | CHANGES the cluster | Phase 2: points Argo CD at your current branch and waits until every component is healthy |
 | `50-verify-platform.sh` | READ-ONLY | Phase 2 exit test: components healthy, certificate issued, DNS record written, HTTPS page loads, HTTP redirects |
+| `60-setup-sops.sh` | CHANGES the cluster and `.sops.yaml` | Phase 3: your age key, the SOPS settings, and the key in the cluster for decryption |
+| `61-write-secrets.sh` | CHANGES repo files | Phase 3: writes the encrypted secrets in `platform/secrets/do/` (never prints a value) |
+| `62-keycloak-admin.sh` | READ-ONLY, not logged | Phase 3: shows the Keycloak passwords and opens the private admin console through a tunnel |
+| `70-verify-identity.sh` | READ-ONLY | Phase 3 exit test |
 | `argocd-ui.sh` | READ-ONLY | Opens the private Argo CD page through a tunnel and prints the admin password |
 | `90-destroy-cluster.sh` | CHANGES, DELETES DATA | Deletes the cluster, database and VPC to stop charges. Asks you to type the cluster name |
 

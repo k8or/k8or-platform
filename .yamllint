@@ -4,5 +4,7 @@ rules:
   line-length:
     max: 160
 # Helm templates are not plain YAML until rendered; CI renders and validates them instead.
+# Vendored upstream manifests are kept byte for byte as published.
 ignore: |
   platform/**/templates/
+  platform/vendor/

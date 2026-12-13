@@ -35,6 +35,10 @@ spec:
         parameters:
           {{- toYaml . | nindent 10 }}
         {{- end }}
+        {{- with .valuesYaml }}
+        valuesObject:
+          {{- . | nindent 10 }}
+        {{- end }}
     - repoURL: {{ $v.git.repoURL }}
       targetRevision: {{ $v.git.revision }}
       ref: values
@@ -99,6 +103,46 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m
+{{- end -}}
+
+{{/*
+polyclave.pathApp renders an Argo CD Application for plain manifests or a kustomization
+in this repo (no Helm values), for example vendored upstream manifests or encrypted secrets.
+*/}}
+{{- define "polyclave.pathApp" -}}
+{{- $v := .root.Values -}}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .name }}
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ .wave | quote }}
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .namespace }}
+  source:
+    repoURL: {{ $v.git.repoURL }}
+    targetRevision: {{ $v.git.revision }}
+    path: {{ .path }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
       - SkipDryRunOnMissingResource=true
     retry:
       limit: 10

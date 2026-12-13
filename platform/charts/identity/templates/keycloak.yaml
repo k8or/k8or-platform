@@ -1,0 +1,46 @@
+# Keycloak, run by the Keycloak operator. TLS ends at the Gateway; Keycloak serves HTTP inside
+# the cluster and trusts the Gateway's forwarded headers. Database: the managed PostgreSQL
+# created in Phase 1, reached over TLS.
+apiVersion: k8s.keycloak.org/v2beta1
+kind: Keycloak
+metadata:
+  name: keycloak
+  namespace: {{ .Release.Namespace }}
+spec:
+  instances: 1
+  image: {{ .Values.keycloak.image }}
+  db:
+    vendor: postgres
+    port: {{ index .Values.db.port .Values.cloud }}
+    database: keycloak
+    usernameSecret:
+      name: keycloak-db
+      key: username
+    passwordSecret:
+      name: keycloak-db
+      key: password
+  additionalOptions:
+    - name: db-url-host
+      secret:
+        name: keycloak-db
+        key: host
+    - name: db-url-properties
+      value: "?sslmode=require"
+  bootstrapAdmin:
+    user:
+      secret: keycloak-bootstrap-admin
+  hostname:
+    hostname: {{ printf "https://auth.%s" .Values.domain }}
+    admin: {{ .Values.keycloak.adminUrl }}
+  http:
+    httpEnabled: true
+  proxy:
+    headers: xforwarded
+  ingress:
+    enabled: false
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      memory: 2Gi

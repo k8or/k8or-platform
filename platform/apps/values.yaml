@@ -8,7 +8,11 @@ git:
   revision: main            # set by scripts/do/42-deploy-platform.sh to the branch being deployed
 
 cloud: do                   # selects platform/values/<cloud>/ and the cloud parts of the charts
-domain: polyclave.com       # set from PC_DOMAIN; the test page is app.<domain>
+domain: polyclave.com       # set from PC_DOMAIN; services are <name>.<domain>
+
+# Argo CD's built-in admin login. Stays on until you have signed in through Keycloak once;
+# then set it to false on the branch so Keycloak is the only way in (Phase 3 guide).
+argocdLocalAdmin: true
 
 chartRegistry: ghcr.io/polyclave/charts   # our mirror; Argo CD pulls charts only from here
 
@@ -23,6 +27,11 @@ charts:
     version: v1.10.1
     upstream: oci://docker.io/envoyproxy/gateway-helm
     namespace: envoy-gateway-system
+  sopsSecretsOperator:
+    chart: sops-secrets-operator
+    version: 0.30.2           # operator 0.22.5
+    upstream: https://isindir.github.io/sops-secrets-operator/
+    namespace: sops-secrets-operator
   certManager:
     chart: cert-manager
     version: v1.21.3
@@ -35,3 +44,6 @@ charts:
     version: 1.20.0
     upstream: https://kubernetes-sigs.github.io/external-dns/
     namespace: external-dns
+
+# Not a chart: the Keycloak operator is vendored as manifests in platform/vendor/keycloak-operator
+# (version 26.8.2); its images are listed in mirror/images.txt like every other image.

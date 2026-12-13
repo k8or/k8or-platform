@@ -7,7 +7,7 @@
 set -euo pipefail
 # shellcheck source=lib-mirror.sh
 . "$(dirname "$0")/lib-mirror.sh"
-for c in helm python3; do need_cmd "$c"; done
+for c in helm kubectl python3; do need_cmd "$c"; done
 FAILED=0
 CLOUD="${PC_CLOUD:-do}"
 VALUES="$REPO_DIR/platform/values"
@@ -38,15 +38,25 @@ while read -r key chart version _upstream; do
     fail "$chart $version did not render: $(tail -1 "$WORK/$app.err")"
   fi
 done < <(charts)
-for local_chart in gateway hello; do
+for local_chart in gateway hello identity; do
   helm template "$local_chart" "$REPO_DIR/platform/charts/$local_chart" --set cloud="$CLOUD" > "$WORK/$local_chart.yaml" \
     && ok "platform/charts/$local_chart" || fail "platform/charts/$local_chart did not render"
+done
+
+for kz in "$REPO_DIR"/platform/vendor/*/kustomization.yaml; do
+  d="$(dirname "$kz")"
+  kubectl kustomize "$d" > "$WORK/vendor-$(basename "$d").yaml" \
+    && ok "platform/vendor/$(basename "$d")" || fail "platform/vendor/$(basename "$d") did not build"
 done
 
 say "Images the platform would run"
 # image: lines in manifests, plus the Envoy proxy image inside Envoy Gateway's config
 grep -hoE '^[[:space:]-]*image:[[:space:]]*"?[^"[:space:]]+' "$WORK"/*.yaml \
-  | sed -E 's/.*image:[[:space:]]*"?//' | sort -u > "$WORK/found"
+  | sed -E 's/.*image:[[:space:]]*"?//' > "$WORK/found.raw"
+# images named in operator settings (for example the Keycloak image the operator starts)
+grep -hoE '(value|image):[[:space:]]*"?(quay\.io|docker\.io|ghcr\.io|registry\.k8s\.io|public\.ecr\.aws|ecr-public\.aws\.com)/[^"[:space:]]+:[^"[:space:]]+' "$WORK"/*.yaml \
+  | sed -E 's/^(value|image):[[:space:]]*"?//' >> "$WORK/found.raw"
+sort -u "$WORK/found.raw" > "$WORK/found"
 while read -r img; do
   if [[ "$img" != "$IMAGE_PREFIX/"* ]]; then
     fail "$img does not come from our mirror"
