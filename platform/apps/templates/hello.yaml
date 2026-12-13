@@ -1,0 +1,2 @@
+{{- /* Phase 2 test page at app.<domain>. Replaced by the workspace in Phase 5. */}}
+{{- include "polyclave.localApp" (dict "root" . "name" "hello" "namespace" "hello" "wave" "3") }}

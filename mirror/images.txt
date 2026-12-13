@@ -1,0 +1,27 @@
+# Container images Polyclave runs, copied into our registry by scripts/mirror/mirror-artifacts.sh.
+# One upstream image per line. Its copy is ghcr.io/polyclave/mirror/<path without the registry>,
+# for example quay.io/argoproj/argocd:v3.6.6 -> ghcr.io/polyclave/mirror/argoproj/argocd:v3.6.6
+# Change on a branch together with the chart version in platform/apps/values.yaml;
+# scripts/mirror/check-images.sh confirms every image the charts use is listed here.
+
+# Argo CD (chart argo-cd 10.20.9)
+quay.io/argoproj/argocd:v3.6.6
+ecr-public.aws.com/docker/library/redis:8.6.4-alpine
+
+# Envoy Gateway (chart gateway-helm v1.10.1)
+docker.io/envoyproxy/gateway:v1.10.1
+docker.io/envoyproxy/envoy:distroless-v1.40.2
+docker.io/envoyproxy/ratelimit:a7a61514          # only runs if rate limiting is turned on; mirrored so the chart never points upstream
+
+# cert-manager (chart v1.21.3)
+quay.io/jetstack/cert-manager-controller:v1.21.3
+quay.io/jetstack/cert-manager-webhook:v1.21.3
+quay.io/jetstack/cert-manager-cainjector:v1.21.3
+quay.io/jetstack/cert-manager-acmesolver:v1.21.3
+quay.io/jetstack/cert-manager-startupapicheck:v1.21.3
+
+# external-dns (chart 1.24.0)
+registry.k8s.io/external-dns/external-dns:v0.24.0
+
+# Phase 2 test page (platform/charts/hello)
+docker.io/nginxinc/nginx-unprivileged:stable-alpine

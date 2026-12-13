@@ -16,6 +16,7 @@ HELM_VERSION=4.3.3
 ARGOCD_VERSION=3.6.6
 SOPS_VERSION=3.13.3
 GH_VERSION=2.107.0
+CRANE_VERSION=0.22.1      # copies container images into our mirror
 
 die() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 ok()  { printf '    ok    %s\n' "$*"; }
@@ -25,10 +26,10 @@ grep -qi ubuntu /etc/os-release || die "this script is written for Ubuntu."
 
 cat <<MSG
 This will CHANGE this server:
-  - install from Ubuntu: git curl unzip jq make tmux shellcheck yamllint age bash-completion
+  - install from Ubuntu: git curl unzip jq make tmux shellcheck yamllint age python3-yaml bash-completion
   - install into /usr/local/bin, checksum-verified:
       OpenTofu $TOFU_VERSION, doctl $DOCTL_VERSION, kubectl $KUBECTL_VERSION, helm $HELM_VERSION,
-      argocd $ARGOCD_VERSION, sops $SOPS_VERSION, gh $GH_VERSION
+      argocd $ARGOCD_VERSION, sops $SOPS_VERSION, gh $GH_VERSION, crane $CRANE_VERSION
   - add shell completion for kubectl, helm, doctl, gh and argocd
 Tools already at these versions are left alone.
 MSG
@@ -59,7 +60,7 @@ have() {
 echo "==> Ubuntu packages (takes a minute)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq git curl unzip jq make tmux shellcheck yamllint age bash-completion ca-certificates >/dev/null
+apt-get install -y -qq git curl unzip jq make tmux shellcheck yamllint age python3-yaml bash-completion ca-certificates >/dev/null
 ok "git $(git --version | awk '{print $3}'), age $(age --version), shellcheck, yamllint, jq, tmux"
 
 echo "==> OpenTofu $TOFU_VERSION"
@@ -130,6 +131,16 @@ if ! have gh "$GH_VERSION" gh --version; then
   ok "installed"
 fi
 
+echo "==> crane $CRANE_VERSION"
+if ! have crane "$CRANE_VERSION" crane version; then
+  f="go-containerregistry_Linux_x86_64.tar.gz"
+  fetch "https://github.com/google/go-containerregistry/releases/download/v$CRANE_VERSION/$f"
+  fetch "https://github.com/google/go-containerregistry/releases/download/v$CRANE_VERSION/checksums.txt"
+  verify "$f" checksums.txt
+  tar xzf "$f" crane && install -m 755 crane /usr/local/bin/crane
+  ok "installed"
+fi
+
 echo "==> Shell completion"
 for t in kubectl helm doctl gh argocd; do
   case "$t" in
@@ -150,6 +161,7 @@ Installed versions:
   $(argocd version --client --short 2>/dev/null | head -1)
   $(sops --version 2>/dev/null | head -1)
   $(gh --version | head -1)
+  crane $(crane version)
 
 Next, as yourself (no sudo):  bash 04-setup-github.sh
 MSG

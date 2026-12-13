@@ -11,3 +11,4 @@ Each significant decision, with its context, the choice made and its consequence
 - [0007 No first-party endpoints outside the allowlist](0007-no-first-party-endpoints-outside-the-allowlist.md)
 - [0008 Training-ready decision records from day one](0008-training-ready-decision-records-from-day-one.md)
 - [0009 Mirror and pin open-source components](0009-mirror-and-pin-open-source-components.md)
+- [0010 GitOps layout and the HTTPS entry point](0010-gitops-and-https-entry-point.md)

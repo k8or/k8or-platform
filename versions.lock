@@ -25,10 +25,10 @@ LIBRECHAT_REF=v0.8.5            # git tag of github.com/danny-avila/LibreChat; u
 # Default Claude models shown in the workspace picker
 ANTHROPIC_MODELS=claude-opus-5-5,claude-sonnet-5-5,claude-fable-5-2
 
-# ---------------------------------------------------------------- platform charts (filled in Phase 2 onward)
-# ARGOCD_CHART_VERSION=
-# ENVOY_GATEWAY_CHART_VERSION=
-# CERT_MANAGER_CHART_VERSION=
-# EXTERNAL_DNS_CHART_VERSION=
-# KEYCLOAK_CHART_VERSION=
-# LITELLM_VERSION=
+# ---------------------------------------------------------------- admin server tools
+# Pinned in scripts/admin/03-install-tools.sh (it runs before the repo exists on a new server):
+# OpenTofu, doctl, kubectl, helm, argocd, sops, gh, crane.
+
+# ---------------------------------------------------------------- platform
+# Chart versions: platform/apps/values.yaml (Argo CD reads them from there).
+# Images: mirror/images.txt (scripts/mirror/check-images.sh keeps the two in step).

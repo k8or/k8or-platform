@@ -1,0 +1,11 @@
+# Set by the app of apps (platform/apps): cloud and domain.
+cloud: do
+domain: polyclave.com
+
+# Certificate issuer used for the Gateway's *.<domain> certificate.
+# letsencrypt-staging has generous rate limits but browsers do not trust it; use it when testing.
+issuer: letsencrypt-prod
+
+# Per-cloud load balancer settings
+do:
+  loadBalancerName: polyclave-do-gateway

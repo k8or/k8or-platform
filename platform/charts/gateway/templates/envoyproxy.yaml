@@ -1,0 +1,17 @@
+# How Envoy Gateway runs the proxy for this Gateway: the cloud load balancer settings.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: polyclave-proxy
+  namespace: {{ .Release.Namespace }}
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        annotations:
+          {{- if eq .Values.cloud "do" }}
+          service.beta.kubernetes.io/do-loadbalancer-name: {{ .Values.do.loadBalancerName | quote }}
+          {{- else }}
+          {}
+          {{- end }}

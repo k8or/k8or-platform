@@ -1,0 +1,4 @@
+{{- /* Argo CD manages its own upgrades. No cascade finalizer and no pruning: removing
+this Application must never delete Argo CD itself. Release name matches the
+first install by scripts/do/40-install-argocd.sh. */}}
+{{- include "polyclave.chartApp" (dict "root" . "name" "argocd" "release" "argocd" "chart" .Values.charts.argocd "wave" "-1" "prune" false "cascade" false) }}

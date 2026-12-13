@@ -1,0 +1,3 @@
+{{- /* Certificates from Let's Encrypt. After Envoy Gateway, so its Gateway API
+support finds the Gateway API types when it starts. */}}
+{{- include "polyclave.chartApp" (dict "root" . "name" "cert-manager" "release" "cert-manager" "chart" .Values.charts.certManager "wave" "1" "prune" true "cascade" true) }}

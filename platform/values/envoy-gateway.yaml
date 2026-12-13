@@ -1,0 +1,11 @@
+# Envoy Gateway chart values (gateway-helm), every cloud. Images come from our mirror only.
+global:
+  images:
+    envoyGateway:
+      image: ghcr.io/polyclave/mirror/envoyproxy/gateway:v1.10.1
+    envoyProxy:
+      # the data plane that Envoy Gateway starts for each Gateway
+      image: ghcr.io/polyclave/mirror/envoyproxy/envoy:distroless-v1.40.2
+    ratelimit:
+      # only runs if rate limiting is turned on
+      image: ghcr.io/polyclave/mirror/envoyproxy/ratelimit:a7a61514

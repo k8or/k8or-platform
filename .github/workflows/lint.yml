@@ -21,7 +21,7 @@ jobs:
       - name: yamllint
         run: |
           pip install --quiet yamllint
-          yamllint -d '{extends: relaxed, rules: {line-length: {max: 160}}}' .
+          yamllint .
   opentofu:
     runs-on: ubuntu-latest
     steps:
@@ -38,3 +38,23 @@ jobs:
             tofu -chdir="$d" init -backend=false -input=false >/dev/null
             tofu -chdir="$d" validate
           done
+  platform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v4.3.3
+      - name: helm lint
+        run: helm lint platform/apps platform/charts/gateway platform/charts/hello
+      - name: render and validate against Kubernetes and CRD schemas
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
+          mkdir -p rendered
+          helm template polyclave-platform platform/apps --namespace argocd > rendered/apps.yaml
+          helm template gateway platform/charts/gateway --namespace polyclave-gateway > rendered/gateway.yaml
+          helm template hello platform/charts/hello --namespace hello > rendered/hello.yaml
+          ./kubeconform -summary -strict -kubernetes-version 1.36.0 \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            rendered/*.yaml

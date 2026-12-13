@@ -1,0 +1,6 @@
+# Set by the app of apps (platform/apps): cloud and domain.
+cloud: do
+domain: polyclave.com
+
+host: app                       # page at https://app.<domain>
+image: ghcr.io/polyclave/mirror/nginxinc/nginx-unprivileged:stable-alpine

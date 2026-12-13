@@ -1,0 +1,5 @@
+apiVersion: v2
+name: polyclave-hello
+description: Phase 2 test page at app.<domain>, served through the Gateway over HTTPS.
+type: application
+version: 0.2.1

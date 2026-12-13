@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hello-page
+  namespace: {{ .Release.Namespace }}
+data:
+  index.html: |
+    <!DOCTYPE html>
+    <html lang="en">
+    <head><meta charset="utf-8"><title>Polyclave</title>
+    <style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem;color:#1b1f2a}
+    .stripe{height:6px;background:linear-gradient(90deg,#2F80ED,#6E56CF,#E5484D,#F5B700,#0FA3B1,#178A4A);border-radius:3px}</style></head>
+    <body>
+    <div class="stripe"></div>
+    <h1>Polyclave platform</h1>
+    <p>Served from Kubernetes on {{ .Values.cloud | upper }}, through the Gateway, over HTTPS.</p>
+    <p id="phase">polyclave-phase-2-ok</p>
+    </body>
+    </html>

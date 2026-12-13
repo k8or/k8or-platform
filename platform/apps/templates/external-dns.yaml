@@ -1,0 +1,3 @@
+{{- /* DNS records for routes that opt in. Limited to the platform domain. */}}
+{{- $params := list (dict "name" "domainFilters[0]" "value" .Values.domain) }}
+{{- include "polyclave.chartApp" (dict "root" . "name" "external-dns" "release" "external-dns" "chart" .Values.charts.externalDns "wave" "1" "prune" true "cascade" true "parameters" $params) }}

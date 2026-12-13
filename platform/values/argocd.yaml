@@ -1,0 +1,34 @@
+# Argo CD chart values (argo-cd), every cloud. Images come from our mirror only.
+global:
+  image:
+    repository: ghcr.io/polyclave/mirror/argoproj/argocd   # tag: the chart's appVersion
+
+redis:
+  image:
+    repository: ghcr.io/polyclave/mirror/docker/library/redis   # tag: the chart default
+
+# No single sign-on yet: Keycloak arrives in Phase 3 and connects to Argo CD directly.
+dex:
+  enabled: false
+
+configs:
+  cm:
+    # Report each child Application's health, so sync waves wait for the one before.
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil and obj.status.health ~= nil then
+        hs.status = obj.status.health.status
+        if obj.status.health.message ~= nil then
+          hs.message = obj.status.health.message
+        end
+      end
+      return hs
+  repositories:
+    # Our chart mirror. Public, so no credentials.
+    polyclave-charts:
+      name: polyclave-charts
+      type: helm
+      url: ghcr.io/polyclave/charts
+      enableOCI: "true"
