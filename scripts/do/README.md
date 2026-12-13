@@ -2,7 +2,7 @@
 
 Phase 1 of the v0.2 plan: a Kubernetes cluster, managed PostgreSQL and storage on DigitalOcean, built by OpenTofu from [`infra/tofu/do`](../../infra/tofu/do/README.md).
 
-Every script says on its first line whether it is **READ-ONLY** or **CHANGES** something. Scripts that change something list the changes and ask first; `AUTO_APPROVE=1` skips the question (except deletion, which always asks you to type the name). Run them from the repo root, in Git Bash on Windows or a terminal on Linux or macOS.
+Every script says on its first line whether it is **READ-ONLY** or **CHANGES** something, and writes a copy of its output to `~/.polyclave/logs/<script>-<date>-<time>.log` (outside the repo; `argocd-ui.sh` is not logged because it prints a password). Scripts that change something list the changes and ask first; `AUTO_APPROVE=1` skips the question (except deletion, which always asks you to type the name). Run them from the repo root, in Git Bash on Windows or a terminal on Linux or macOS.
 
 ## Run order
 
@@ -14,6 +14,11 @@ Every script says on its first line whether it is **READ-ONLY** or **CHANGES** s
 | `21-apply-cluster.sh` | CHANGES, COSTS MONEY | Carries out the saved plan, nothing else. About 10 minutes for a new cluster |
 | `30-verify-cluster.sh` | READ-ONLY | Phase 1 exit test: nodes Ready, Kubernetes version, system pods, PostgreSQL online. Writes `~/.polyclave/kubeconfig-do` |
 | `use-cluster.sh` | READ-ONLY | `source` it to point kubectl in your shell at the cluster |
+| `40-install-argocd.sh` | CHANGES the cluster | Phase 2: installs Argo CD once, from our chart mirror |
+| `41-create-dns-secret.sh` | CHANGES the cluster | Phase 2: puts the Domains-only token into the cluster for external-dns and cert-manager |
+| `42-deploy-platform.sh` | CHANGES the cluster | Phase 2: points Argo CD at your current branch and waits until every component is healthy |
+| `50-verify-platform.sh` | READ-ONLY | Phase 2 exit test: components healthy, certificate issued, DNS record written, HTTPS page loads, HTTP redirects |
+| `argocd-ui.sh` | READ-ONLY | Opens the private Argo CD page through a tunnel and prints the admin password |
 | `90-destroy-cluster.sh` | CHANGES, DELETES DATA | Deletes the cluster, database and VPC to stop charges. Asks you to type the cluster name |
 
 Step-by-step guide from a fresh clone: [`docs/deploy-do.md`](../../docs/deploy-do.md).

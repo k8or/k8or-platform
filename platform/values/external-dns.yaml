@@ -1,0 +1,15 @@
+# external-dns chart values, every cloud. Images come from our mirror only.
+image:
+  repository: ghcr.io/polyclave/mirror/external-dns/external-dns   # tag: v<chart appVersion>
+
+# Only HTTPRoutes, and only those that opt in with the annotation polyclave.com/dns: "true".
+# The domain filter is passed by the app of apps from its "domain" value.
+sources:
+  - gateway-httproute
+annotationFilter: polyclave.com/dns=true
+
+# Create and update records, never delete them. Ownership is recorded in TXT records,
+# so records this cluster did not create (the website, mail) are never touched.
+policy: upsert-only
+registry: txt
+txtPrefix: extdns-

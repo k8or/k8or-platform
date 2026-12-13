@@ -1,6 +1,6 @@
 # Deploy on DigitalOcean
 
-**Covers:** v0.2 Phase 1, the cluster · **Maturity:** implemented · **Time:** about 30 minutes, 10 of them waiting
+**Covers:** v0.2 Phase 1, the cluster, and Phase 2, GitOps and HTTPS · **Maturity:** Phase 1 and Phase 2 lab-tested · **Time:** about 30 minutes per phase, much of it waiting
 
 At the end you have, in your own DigitalOcean account: a private network, a Kubernetes cluster of 3 nodes that can grow to 4, a managed PostgreSQL database for the platform, a bucket for backups, and `kubectl` on your machine pointed at the cluster. The later phases (HTTPS, sign-in, the model gateway, the workspace) build on this one.
 
@@ -87,7 +87,48 @@ source scripts/do/use-cluster.sh
 kubectl get nodes
 ```
 
-## 7. Stop the charges
+## 7. Phase 2: GitOps and HTTPS
+
+At the end of Phase 2, Argo CD installs everything in the cluster from Git, and `https://app.<your domain>` serves a test page with a real certificate. You need:
+
+- **Your domain in DigitalOcean DNS** (control panel → Networking → Domains). Existing records are never changed or deleted.
+- **A second DigitalOcean token with only the Domains scope** (read and write). It goes into the cluster, so it must not be your full-access token. Add it to `~/.polyclave/do.env` as `DO_DNS_TOKEN`, and set `PC_DOMAIN` to your domain.
+- **The admin server tools updated** (adds `crane` and `python3-yaml`): `sudo bash scripts/admin/03-install-tools.sh`
+
+### 7a. Mirror (once per version)
+
+Every chart and image is copied into our registry first; the cluster pulls only from there.
+
+```bash
+bash scripts/mirror/mirror-artifacts.sh   # CHANGES ghcr.io/polyclave; asks first
+bash scripts/mirror/check-images.sh       # READ-ONLY
+```
+
+If you deploy from our public mirror, skip `mirror-artifacts.sh`: `check-images.sh` confirms everything is there. To run your own mirror, see [`mirror/README.md`](../mirror/README.md).
+
+### 7b. Deploy
+
+```bash
+bash scripts/do/40-install-argocd.sh      # CHANGES the cluster: Argo CD, once
+bash scripts/do/41-create-dns-secret.sh   # CHANGES the cluster: the Domains-only token as a secret
+bash scripts/do/42-deploy-platform.sh     # CHANGES the cluster: follows your current branch; creates a load balancer
+bash scripts/do/50-verify-platform.sh     # READ-ONLY: the exit test
+```
+
+`42-deploy-platform.sh` deploys the branch you are on, after checking it is pushed. Run it again on `main` after merging. You are done when `50-verify-platform.sh` prints **Phase 2 exit test: PASS**.
+
+To look at Argo CD: `bash scripts/do/argocd-ui.sh` on the server, then `ssh -L 8080:127.0.0.1:8080 <you>@<server>` from your PC and open `https://localhost:8080`.
+
+## Stop the charges
+
+Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:
+
+```bash
+source scripts/do/use-cluster.sh
+kubectl -n argocd delete application polyclave-platform   # removes the components and the load balancer
+```
+
+Then delete the cluster and database:
 
 ```bash
 bash scripts/do/90-destroy-cluster.sh       # CHANGES, DELETES DATA: asks you to type the cluster name
@@ -104,6 +145,10 @@ The state bucket is kept, so you can build again later with step 6.
 | `a VPC already uses ...` | Set `PC_VPC_RANGE` in `do.env` to a range you do not use, such as `10.210.0.0/20`. |
 | `region has insufficient capacity for requested cluster for slug` during step 6 | DigitalOcean is out of that node type in the region for now. Pick a similar size (list them with `doctl kubernetes options sizes -o json \| jq -r '.. \| objects \| .slug? // empty' \| grep 8gb`), set `PC_NODE_SIZE` in `do.env`, then run `00`, `20` and `21` again. Everything already created stays; only the rest is added. |
 | `doctl` commands you type return errors, but the scripts work | The scripts read your token from `do.env`; your shell does not. Run `doctl auth init` once and paste the token. |
+| `mirror-artifacts.sh` lists packages that are still private | New GitHub packages start private. Open each link it prints, choose Change visibility → Public, then run it again. |
+| `the token cannot read the domain` (41) | The Domains token lacks the Domains scope, or the domain is not in DigitalOcean DNS. |
+| `your branch and GitHub differ` (42) | Push your commits (`git push`) so Argo CD deploys what you tested. |
+| Certificate not ready after 15 minutes (50) | `kubectl -n polyclave-gateway describe certificate wildcard-tls` and `kubectl -n cert-manager logs deploy/cert-manager`. Usually the Domains token or a typo in `PC_DOMAIN`. |
 | `BucketAlreadyExists` during step 6 | Someone else has that bucket name. Change the suffix in `do.env`. |
 | `the saved plan is more than an hour old` | Run `20-plan-cluster.sh` again, read it, then apply. |
 | Anything else | Open an issue with the full output of `00-check-prereqs.sh` and the failing script. Remove any keys from it first. |

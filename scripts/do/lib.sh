@@ -65,12 +65,13 @@ load_env() {
   PC_NODE_MIN="${PC_NODE_MIN:-3}"
   PC_NODE_MAX="${PC_NODE_MAX:-4}"
   PC_POSTGRES_SIZE="${PC_POSTGRES_SIZE:-db-s-1vcpu-2gb}"
+  PC_DOMAIN="${PC_DOMAIN:-polyclave.com}"
   CLUSTER_NAME="$PC_NAME-do"
   PG_NAME="$PC_NAME-pg"
   export DIGITALOCEAN_ACCESS_TOKEN="$DIGITALOCEAN_TOKEN"   # name doctl reads
   export AWS_ACCESS_KEY_ID="$SPACES_ACCESS_KEY_ID"         # names the S3 state backend reads
   export AWS_SECRET_ACCESS_KEY="$SPACES_SECRET_ACCESS_KEY"
-  export PC_REGION CLUSTER_NAME PG_NAME
+  export PC_REGION PC_DOMAIN CLUSTER_NAME PG_NAME
   mkdir -p "$PLAN_DIR"
 }
 
@@ -119,3 +120,52 @@ tofu_version_ok() {
   [ -n "$have" ] || return 1
   [ "$(printf '%s\n%s\n' "$1" "$have" | sort -V | head -1)" = "$1" ]
 }
+
+# use_cluster -> point kubectl and helm at the DigitalOcean cluster (needs load_env first)
+use_cluster() {
+  [ -f "$KUBECONFIG_DO" ] || die "no $KUBECONFIG_DO. Run: bash scripts/do/30-verify-cluster.sh"
+  export KUBECONFIG="$KUBECONFIG_DO"
+  kubectl get --raw /readyz >/dev/null 2>&1 || die "cannot reach the cluster with $KUBECONFIG_DO."
+}
+
+# apps_value PATH -> a value from platform/apps/values.yaml by dotted path,
+# for example: apps_value charts.argocd.version   or   apps_value git.repoURL
+apps_value() {
+  python3 - "$REPO_DIR/platform/apps/values.yaml" "$1" <<'PY'
+import sys, yaml
+v = yaml.safe_load(open(sys.argv[1]))
+for part in sys.argv[2].split("."):
+    v = v[part]
+print(v)
+PY
+}
+
+# run_with_timer "label" CMD... -> runs CMD with its output in a log, showing an elapsed clock;
+# prints the end of the log if it fails
+run_with_timer() {
+  local label="$1"; shift
+  local log; log="$(mktemp)"
+  "$@" >"$log" 2>&1 &
+  local pid=$! start=$SECONDS
+  while kill -0 "$pid" 2>/dev/null; do timer "$label" $((SECONDS - start)); sleep 2; done
+  if wait "$pid"; then
+    printf '\r    ok    %s (%02d:%02d)        \n' "$label" $(((SECONDS - start) / 60)) $(((SECONDS - start) % 60))
+    rm -f "$log"
+  else
+    printf '\n'; tail -20 "$log"; rm -f "$log"
+    die "$label failed (output above)."
+  fi
+}
+
+# ------------------------------------------------------------------ run log
+# Every script that sources this file also writes its output to
+# ~/.polyclave/logs/<script>-<date>-<time>.log (outside the repo). Scripts that print
+# secrets set PC_NO_LOG=1 before sourcing. Questions and timers work as usual.
+if [ "${PC_NO_LOG:-0}" != "1" ] && [ -z "${PC_LOG_FILE:-}" ]; then
+  mkdir -p "${PC_HOME:-$HOME/.polyclave}/logs"
+  PC_LOG_FILE="${PC_HOME:-$HOME/.polyclave}/logs/$(basename "${BASH_SOURCE[1]:-$0}" .sh)-$(date +%Y%m%d-%H%M%S).log"
+  export PC_LOG_FILE
+  exec > >(tee -a "$PC_LOG_FILE") 2>&1
+  printf '# %s  %s  branch %s\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')" "$(basename "${BASH_SOURCE[1]:-$0}")" \
+    "$(git -C "$(dirname "${BASH_SOURCE[1]:-$0}")" branch --show-current 2>/dev/null || echo '-')" >> "$PC_LOG_FILE"
+fi

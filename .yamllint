@@ -1,0 +1,8 @@
+# yamllint settings for this repo (CI runs: yamllint .)
+extends: relaxed
+rules:
+  line-length:
+    max: 160
+# Helm templates are not plain YAML until rendered; CI renders and validates them instead.
+ignore: |
+  platform/**/templates/

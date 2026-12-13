@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app.kubernetes.io/name: hello
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# The annotation lets external-dns create the DNS record for this host.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: hello
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    polyclave.com/dns: "true"
+spec:
+  parentRefs:
+    - name: polyclave
+      namespace: polyclave-gateway
+      sectionName: https
+  hostnames:
+    - {{ printf "%s.%s" .Values.host .Values.domain | quote }}
+  rules:
+    - backendRefs:
+        - name: hello
+          port: 80

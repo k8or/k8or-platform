@@ -10,3 +10,5 @@ We mirror and pin. Every component is pinned to an exact, tested version in `ver
 
 ## Consequences
 Builds keep working when upstream changes, and every cloud runs the same tested versions. We take on a mirror step for each upgrade, and an update bot proposes new versions as pull requests. The mirror script arrives with the first charts in Phase 2; Phase 1 starts the lock file and the provider pins.
+
+**Update, Phase 2:** the mirror is public on GitHub Container Registry, so clusters and anyone following our docs pull without credentials; confidential images will use a separate private registry. Chart versions live in `platform/apps/values.yaml` (read by Argo CD) and images in `mirror/images.txt`; `scripts/mirror/check-images.sh` keeps them in step.

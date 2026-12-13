@@ -1,0 +1,19 @@
+# cert-manager chart values, every cloud. Images come from our mirror only:
+# ghcr.io/polyclave/mirror/jetstack/cert-manager-<component>:<chart appVersion>
+imageRegistry: ghcr.io
+imageNamespace: polyclave/mirror/jetstack
+
+crds:
+  enabled: true
+  keep: true
+
+config:
+  apiVersion: controller.config.cert-manager.io/v1alpha1
+  kind: ControllerConfiguration
+  # issue certificates for Gateway listeners (the cert-manager.io/cluster-issuer annotation)
+  gatewayAPI:
+    enabled: true
+
+# Check DNS-01 records against public resolvers, not the cluster's own DNS.
+dns01RecursiveNameserversOnly: true
+dns01RecursiveNameservers: "1.1.1.1:53,8.8.8.8:53"
