@@ -20,8 +20,8 @@ quay.io/jetstack/cert-manager-cainjector:v1.21.3
 quay.io/jetstack/cert-manager-acmesolver:v1.21.3
 quay.io/jetstack/cert-manager-startupapicheck:v1.21.3
 
-# external-dns (chart 1.24.0)
-registry.k8s.io/external-dns/external-dns:v0.24.0
+# external-dns (chart 1.20.0; held there for built-in DigitalOcean DNS, see ADR 0010)
+registry.k8s.io/external-dns/external-dns:v0.20.0
 
 # Phase 2 test page (platform/charts/hello)
 docker.io/nginxinc/nginx-unprivileged:stable-alpine

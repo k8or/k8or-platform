@@ -30,6 +30,8 @@ charts:
     namespace: cert-manager
   externalDns:
     chart: external-dns
-    version: 1.24.0           # external-dns v0.24.0
+    # Held at 1.20.0 (external-dns v0.20.0): the last release with built-in DigitalOcean DNS.
+    # Later releases moved DigitalOcean to an external webhook provider (ADR 0010).
+    version: 1.20.0
     upstream: https://kubernetes-sigs.github.io/external-dns/
     namespace: external-dns

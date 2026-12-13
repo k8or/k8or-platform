@@ -14,3 +14,5 @@ Phase 2 needs one way to install everything in the cluster, one public entry poi
 
 ## Consequences
 Adding a service means adding an HTTPRoute with the annotation; no new load balancer, certificate or DNS work. A DNS token lives in the cluster (a Domains-only token, as a Kubernetes secret until Phase 3 moves secrets to SOPS). external-dns never deletes records, so removing a service leaves its DNS record to delete by hand.
+
+**Update, Phase 2 deploy:** external-dns 0.21 and later no longer include the DigitalOcean provider; it moved to external webhook providers, and the one listed for DigitalOcean is a small community project. We hold external-dns at 0.20.0 (chart 1.20.0), the last release with DigitalOcean built in, and will revisit when a maintained DigitalOcean webhook exists. AWS (Route 53) is still built in to current releases, so EKS can use the current version.
