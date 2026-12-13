@@ -12,14 +12,9 @@ FAILED=0
 CLOUD="${PC_CLOUD:-do}"
 VALUES="$REPO_DIR/platform/values"
 
-# chart key -> app name used for its values files
-app_name() {
-  case "$1" in
-    argocd) echo argocd ;; envoyGateway) echo envoy-gateway ;;
-    certManager) echo cert-manager ;; externalDns) echo external-dns ;;
-    *) echo "$1" ;;
-  esac
-}
+# chart key -> app name used for its values files: camelCase to kebab-case
+# (envoyGateway -> envoy-gateway, sopsSecretsOperator -> sops-secrets-operator)
+app_name() { printf '%s\n' "$1" | sed -E 's/([A-Z])/-\L\1/g'; }
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
