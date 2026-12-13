@@ -76,7 +76,10 @@ ok "polyclave-platform now follows $REVISION"
 say "Waiting for every component to be Synced and Healthy (up to 20 minutes)"
 SECONDS=0
 while :; do
-  json="$(kubectl -n argocd get applications -o json)"
+  # the API server drops a connection now and then; just try again next round
+  if ! json="$(kubectl -n argocd get applications -o json 2>/dev/null)"; then
+    timer "API not answering, retrying" "$SECONDS"; sleep 10; continue
+  fi
   total="$(jq '.items | length' <<<"$json")"
   good="$(jq '[.items[] | select(.status.sync.status=="Synced" and .status.health.status=="Healthy")] | length' <<<"$json")"
   [ "$total" -ge 7 ] && [ "$good" -eq "$total" ] && break

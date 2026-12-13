@@ -29,7 +29,7 @@ wait_for() {
 }
 
 say "Components"
-json="$(kubectl -n argocd get applications -o json)"
+json="$(kubectl -n argocd get applications -o json 2>/dev/null || { sleep 5; kubectl -n argocd get applications -o json; })"
 while read -r name sync health; do
   [ "$sync/$health" = "Synced/Healthy" ] && ok "$name" || fail "$name is $sync/$health"
 done < <(jq -r '.items[] | "\(.metadata.name) \(.status.sync.status) \(.status.health.status)"' <<<"$json")
