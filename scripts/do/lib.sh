@@ -156,3 +156,16 @@ run_with_timer() {
     die "$label failed (output above)."
   fi
 }
+
+# ------------------------------------------------------------------ run log
+# Every script that sources this file also writes its output to
+# ~/.polyclave/logs/<script>-<date>-<time>.log (outside the repo). Scripts that print
+# secrets set PC_NO_LOG=1 before sourcing. Questions and timers work as usual.
+if [ "${PC_NO_LOG:-0}" != "1" ] && [ -z "${PC_LOG_FILE:-}" ]; then
+  mkdir -p "${PC_HOME:-$HOME/.polyclave}/logs"
+  PC_LOG_FILE="${PC_HOME:-$HOME/.polyclave}/logs/$(basename "${BASH_SOURCE[1]:-$0}" .sh)-$(date +%Y%m%d-%H%M%S).log"
+  export PC_LOG_FILE
+  exec > >(tee -a "$PC_LOG_FILE") 2>&1
+  printf '# %s  %s  branch %s\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')" "$(basename "${BASH_SOURCE[1]:-$0}")" \
+    "$(git -C "$(dirname "${BASH_SOURCE[1]:-$0}")" branch --show-current 2>/dev/null || echo '-')" >> "$PC_LOG_FILE"
+fi

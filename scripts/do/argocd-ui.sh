@@ -6,6 +6,8 @@
 #   On your PC:      ssh -L 8080:127.0.0.1:8080 <you>@<this server>
 #   In your browser: https://localhost:8080   (accept the self-signed certificate warning)
 set -euo pipefail
+# shellcheck disable=SC2034  # read by lib.sh
+PC_NO_LOG=1   # prints the admin password: never written to a log
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
 need_cmd kubectl

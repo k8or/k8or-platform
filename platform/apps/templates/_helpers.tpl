@@ -38,6 +38,15 @@ spec:
     - repoURL: {{ $v.git.repoURL }}
       targetRevision: {{ $v.git.revision }}
       ref: values
+  {{- if .ignoreWebhookCABundle }}
+  # The chart's setup job writes the CA bundle into its webhook after install; that is
+  # expected, not drift, so Argo CD neither reports nor reverts it.
+  ignoreDifferences:
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+      jqPathExpressions:
+        - .webhooks[]?.clientConfig.caBundle
+  {{- end }}
   syncPolicy:
     automated:
       prune: {{ .prune }}
@@ -45,6 +54,9 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
+      {{- if .ignoreWebhookCABundle }}
+      - RespectIgnoreDifferences=true
+      {{- end }}
     retry:
       limit: 10
       backoff:

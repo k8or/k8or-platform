@@ -1,3 +1,3 @@
 {{- /* Gateway API CRDs and the Envoy Gateway controller. First, because cert-manager
 and the gateway chart need the Gateway API types. */}}
-{{- include "polyclave.chartApp" (dict "root" . "name" "envoy-gateway" "release" "envoy-gateway" "chart" .Values.charts.envoyGateway "wave" "0" "prune" true "cascade" true) }}
+{{- include "polyclave.chartApp" (dict "root" . "name" "envoy-gateway" "release" "envoy-gateway" "chart" .Values.charts.envoyGateway "wave" "0" "prune" true "cascade" true "ignoreWebhookCABundle" true) }}

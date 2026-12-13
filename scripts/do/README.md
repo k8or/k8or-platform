@@ -2,7 +2,7 @@
 
 Phase 1 of the v0.2 plan: a Kubernetes cluster, managed PostgreSQL and storage on DigitalOcean, built by OpenTofu from [`infra/tofu/do`](../../infra/tofu/do/README.md).
 
-Every script says on its first line whether it is **READ-ONLY** or **CHANGES** something. Scripts that change something list the changes and ask first; `AUTO_APPROVE=1` skips the question (except deletion, which always asks you to type the name). Run them from the repo root, in Git Bash on Windows or a terminal on Linux or macOS.
+Every script says on its first line whether it is **READ-ONLY** or **CHANGES** something, and writes a copy of its output to `~/.polyclave/logs/<script>-<date>-<time>.log` (outside the repo; `argocd-ui.sh` is not logged because it prints a password). Scripts that change something list the changes and ask first; `AUTO_APPROVE=1` skips the question (except deletion, which always asks you to type the name). Run them from the repo root, in Git Bash on Windows or a terminal on Linux or macOS.
 
 ## Run order
 
