@@ -29,7 +29,12 @@ wait_for() {
 }
 
 say "Components"
-json="$(kubectl -n argocd get applications -o json 2>/dev/null || { sleep 5; kubectl -n argocd get applications -o json; })"
+# Right after a push, Argo CD syncs every component to the new commit, and one can show
+# OutOfSync for a minute while it does. Give that up to 3 minutes before judging.
+apps_json() { kubectl -n argocd get applications -o json 2>/dev/null; }
+all_good() { apps_json | jq -e '[.items[] | select(.status.sync.status!="Synced" or .status.health.status!="Healthy")] | length == 0' >/dev/null; }
+wait_for "waiting for components to settle after a sync" 180 all_good || true
+json="$(apps_json || { sleep 5; apps_json; })"
 while read -r name sync health; do
   [ "$sync/$health" = "Synced/Healthy" ] && ok "$name" || fail "$name is $sync/$health"
 done < <(jq -r '.items[] | "\(.metadata.name) \(.status.sync.status) \(.status.health.status)"' <<<"$json")
