@@ -66,14 +66,21 @@ EOF
     else
       helm pull "$chart" --repo "$upstream" --version "$version" --destination "$WORK" >/dev/null
     fi
-    helm push "$WORK/$chart-$version.tgz" "oci://$CHART_REPO" >/dev/null
+    helm push "$WORK/$chart-$version.tgz" "oci://$CHART_REPO" >/dev/null 2>"$WORK/push.err" \
+      || { cat "$WORK/push.err"; die "chart push failed: $chart $version"; }
     ok "pushed $CHART_REPO/$chart:$version"
   done
   for src in "${IMAGE_TODO[@]}"; do
     dst="$(mirror_of "$src")"
     say "image $src"
     SECONDS=0
-    crane copy "$src" "$dst" >/dev/null 2>&1 || die "copy failed: $src"
+    # registries drop connections now and then: try up to 3 times, then show crane's own error
+    for attempt in 1 2 3; do
+      if out="$(crane copy "$src" "$dst" 2>&1)"; then break; fi
+      [ "$attempt" -lt 3 ] || { printf '%s\n' "$out" | tail -5; die "copy failed 3 times: $src"; }
+      warn "attempt $attempt failed ($(printf '%s' "$out" | tail -1 | cut -c1-120)); retrying in 10 s"
+      sleep 10
+    done
     ok "copied to $dst in ${SECONDS}s"
   done
 else
