@@ -1,6 +1,6 @@
 # Deploy on DigitalOcean
 
-**Covers:** v0.2 Phase 1, the cluster, and Phase 2, GitOps and HTTPS · **Maturity:** Phase 1 lab-tested, Phase 2 implemented · **Time:** about 30 minutes per phase, much of it waiting
+**Covers:** v0.2 Phase 1, the cluster, and Phase 2, GitOps and HTTPS · **Maturity:** Phase 1 and Phase 2 lab-tested · **Time:** about 30 minutes per phase, much of it waiting
 
 At the end you have, in your own DigitalOcean account: a private network, a Kubernetes cluster of 3 nodes that can grow to 4, a managed PostgreSQL database for the platform, a bucket for backups, and `kubectl` on your machine pointed at the cluster. The later phases (HTTPS, sign-in, the model gateway, the workspace) build on this one.
 
