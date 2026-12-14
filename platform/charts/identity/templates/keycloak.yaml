@@ -9,6 +9,10 @@ metadata:
 spec:
   instances: 1
   image: {{ .Values.keycloak.image }}
+  # Our mirrored image is the official one, not a pre-built ("optimized") custom image, so
+  # Keycloak must build its configuration at start. The operator assumes any image set here is
+  # pre-built unless told otherwise.
+  startOptimized: false
   db:
     vendor: postgres
     port: {{ index .Values.db.port .Values.cloud }}
