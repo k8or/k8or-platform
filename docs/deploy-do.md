@@ -121,25 +121,32 @@ To look at Argo CD: `bash scripts/do/argocd-ui.sh` on the server, then `ssh -L 8
 
 ## 8. Phase 3: secrets and sign-in
 
-At the end of Phase 3, every secret is an encrypted file in Git, Keycloak runs at `https://auth.<your domain>`, and Argo CD is at `https://argocd.<your domain>` with Keycloak sign-in and an authenticator app. Nothing new is billed: it runs on the existing nodes and database. You need an authenticator app on your phone, and your password manager.
+At the end of Phase 3, every secret is an encrypted file in Git, Keycloak runs at `https://auth.<your domain>` with its realm applied from Git, administrators sign in with a password and a passkey or security key, sign-in pages are rate limited per visitor, and Argo CD is at `https://argocd.<your domain>` with Keycloak sign-in. Everything is reached over the internet; nothing needs a tunnel. Nothing new is billed: it runs on the existing nodes and database. You need two passkeys or security keys (your phone can be one), and your password manager.
+
+Read the [administrator handbook](admin/README.md) before you start: it explains the access model and every procedure after install.
 
 ```bash
 sudo bash scripts/admin/03-install-tools.sh   # adds k9s
-bash scripts/mirror/mirror-artifacts.sh       # CHANGES ghcr.io: 1 chart, 3 images; make new packages public
+bash scripts/mirror/mirror-artifacts.sh       # CHANGES ghcr.io: 1 chart, 4 images; make new packages public
 bash scripts/mirror/check-images.sh           # READ-ONLY
 bash scripts/do/60-setup-sops.sh              # CHANGES the cluster and .sops.yaml: your age key; save it in your password manager
 bash scripts/do/61-write-secrets.sh           # CHANGES repo files: encrypted secrets in platform/secrets/do/
 git add .sops.yaml platform/secrets/do && git commit -m "Encrypted secrets for Phase 3" && git push
 bash scripts/do/63-grant-db-access.sh         # CHANGES the database: app users may create their tables
 bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: deploys your branch
+bash scripts/do/62-keycloak-breakglass.sh first-password   # READ-ONLY: your one-time first password
 bash scripts/do/70-verify-identity.sh         # READ-ONLY: the exit test
 ```
 
-`70-verify-identity.sh` ends with the one check only you can do: open `https://argocd.<your domain>`, choose **Log in via Keycloak**, sign in with the first password that `bash scripts/do/62-keycloak-admin.sh` shows, then set your own password and your authenticator app.
+Deploying also turns on the PROXY protocol between the load balancer and Envoy, so the rate limits see each visitor's address; HTTPS pauses for a few seconds while both sides switch.
+
+`70-verify-identity.sh` ends with the one check only you can do: open `https://argocd.<your domain>`, choose **Log in via Keycloak**, sign in with the first password, set your own password, and register your passkey when asked. Then enroll your second key ([handbook](admin/README.md#enroll-your-passkey-or-security-key)). The rate limit check in `70` uses up the server's sign-in allowance for about a minute.
+
+**Upgrading an install from Phase 3 part 1** (authenticator app, no passkey): mirror (one new image), commit, push, run `42-deploy-platform.sh`, then sign in to `https://argocd.<your domain>` right away. After your password, Keycloak asks you to register a security key: use your phone or a hardware key. Then enroll your second key in the account console and run `70-verify-identity.sh`. (Part 1's account page answers 401, because the first administrator was imported without the realm's default roles; part 2 grants them, so keys are enrolled after the deploy.)
 
 Then turn off Argo CD's built-in admin login, so Keycloak is the only way in: set `argocdLocalAdmin: false` in `platform/apps/values.yaml`, commit, push, and run `70-verify-identity.sh` again. If sign-in ever breaks, `bash scripts/do/argocd-ui.sh` still reaches Argo CD through a tunnel.
 
-The Keycloak admin console is private: run `bash scripts/do/62-keycloak-admin.sh` on the server, then `ssh -L 8180:127.0.0.1:8180 <you>@<server>` from your PC, and open `http://localhost:8180/admin/`.
+The Keycloak admin console is at `https://auth.<your domain>/admin/polyclave/console/`. Keycloak's own master realm is closed to the internet; for emergencies, `62-keycloak-breakglass.sh` reaches it from the server ([handbook, Break-glass](admin/README.md#break-glass)).
 
 ## Stop the charges
 
@@ -175,6 +182,10 @@ The state bucket is kept, so you can build again later with step 6.
 | A component cannot find a secret (Phase 3) | `kubectl -n sops-secrets-operator logs deploy/sops-secrets-operator`. Usually the age key in the cluster does not match `.sops.yaml`. |
 | Keycloak log: `permission denied for schema public` | Run `63-grant-db-access.sh`, then `kubectl -n keycloak delete pod keycloak-0`. |
 | Keycloak log: `The '--optimized' flag was used for first ever server start` | The Keycloak resource needs `startOptimized: false` (already set in `platform/charts/identity`). |
+| `realm not applied` (70) | `kubectl -n keycloak logs job/realm-config`. The job runs after every sync; after a fix, refresh the platform in Argo CD to run it again. |
+| `429 Too Many Requests` on the sign-in page | The per-address limit; wait a minute. Limits are in `platform/charts/identity/values.yaml` (`rateLimits`). |
+| Every HTTPS request fails right after the Phase 3 deploy | The load balancer and Envoy switch to the PROXY protocol together; give it 2 minutes. If it stays down: `kubectl -n envoy-gateway-system get svc -o yaml \| grep proxy-protocol` should show `"true"`. |
+| Locked out of Keycloak | [Handbook, Break-glass](admin/README.md#break-glass). |
 | Keycloak not ready after 10 minutes (70) | `kubectl -n keycloak describe keycloak keycloak` and `kubectl -n keycloak logs keycloak-0`. Usually the database: check `keycloak-db`. |
 | `BucketAlreadyExists` during step 6 | Someone else has that bucket name. Change the suffix in `do.env`. |
 | `the saved plan is more than an hour old` | Run `20-plan-cluster.sh` again, read it, then apply. |

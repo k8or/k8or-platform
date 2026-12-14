@@ -1,0 +1,6 @@
+# Set by the app-of-apps (platform/apps); listed here so the chart renders on its own.
+cloud: do
+domain: polyclave.com
+
+# Counters only: no persistence, nothing to back up. Mirrored (mirror/images.txt).
+image: ghcr.io/polyclave/mirror/docker/library/redis:8.6.4-alpine

@@ -9,6 +9,9 @@
 #   keycloak-realm        Argo CD's client secret and your first sign-in password (generated once)
 #   argocd-oidc           the same client secret, for Argo CD
 # Generated values are kept on re-runs; a file is rewritten only when its content changes.
+# To replace a generated value on purpose, name it in ROTATE, for example:
+#   ROTATE=keycloak-bootstrap-admin.password bash scripts/do/61-write-secrets.sh
+# (used by 62-keycloak-breakglass.sh rotate; see docs/admin/README.md)
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -59,8 +62,13 @@ def existing(path):
         sys.exit(f"cannot decrypt {path}: {r.stderr.strip()}")
     return yaml.safe_load(r.stdout)
 
+ROTATE = {x.strip() for x in os.environ.get("ROTATE", "").split(",") if x.strip()}
+
 def keep(old, secret_name, key, fresh):
-    """Reuse a generated value from the existing file, if there is one."""
+    """Reuse a generated value from the existing file, unless it is named in ROTATE."""
+    if f"{secret_name}.{key}" in ROTATE:
+        print(f"    ok    {secret_name}.{key}: new value (ROTATE)")
+        return fresh
     if old:
         for t in old["spec"]["secretTemplates"]:
             if t["name"] == secret_name and key in t.get("stringData", {}):

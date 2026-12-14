@@ -1,0 +1,17 @@
+# The cloud load balancer sends each connection with a PROXY protocol header carrying the
+# visitor's real address (see envoyproxy.yaml). Envoy reads it, so per-address rate limits
+# (platform/charts/identity/templates/ratelimit.yaml) and X-Forwarded-For see the visitor.
+# Both sides change together: a load balancer without the header and Envoy expecting it
+# (or the reverse) breaks every connection.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: polyclave-client-address
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: polyclave
+  proxyProtocol:
+    optional: false

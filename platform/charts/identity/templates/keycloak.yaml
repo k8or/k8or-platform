@@ -34,8 +34,9 @@ spec:
     user:
       secret: keycloak-bootstrap-admin
   hostname:
+    # one public address for sign-in and the realm admin console; the master realm is not
+    # routed (templates/route.yaml)
     hostname: {{ printf "https://auth.%s" .Values.domain }}
-    admin: {{ .Values.keycloak.adminUrl }}
   http:
     httpEnabled: true
   proxy:

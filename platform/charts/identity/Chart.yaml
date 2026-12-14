@@ -1,5 +1,5 @@
 apiVersion: v2
 name: polyclave-identity
-description: Keycloak at auth.<domain> (via the Keycloak operator), the polyclave realm, its clients and the public route.
+description: Keycloak at auth.<domain> (via the Keycloak operator), the polyclave realm managed from Git, the public routes, sign-in rate limits.
 type: application
-version: 0.2.3
+version: 0.3.0

@@ -13,3 +13,4 @@ Each significant decision, with its context, the choice made and its consequence
 - [0009 Mirror and pin open-source components](0009-mirror-and-pin-open-source-components.md)
 - [0010 GitOps layout and the HTTPS entry point](0010-gitops-and-https-entry-point.md)
 - [0011 Secrets in Git and sign-in with Keycloak](0011-secrets-and-sign-in.md)
+- [0012 Administrator access over the internet](0012-admin-access-over-the-internet.md)

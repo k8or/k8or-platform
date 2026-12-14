@@ -1,0 +1,283 @@
+# The polyclave realm, managed from Git. keycloak-config-cli applies this file after every sync
+# (Argo CD PostSync hook), so the running realm always matches the repo. Secret values come from
+# the secret keycloak-realm as environment variables ($(env:NAME)), never from Git in plain text.
+# Users are not managed here except the first administrator, whose password is set only when the
+# account is created (userLabel "initial"). See docs/admin/README.md for every procedure.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: realm-config
+  namespace: {{ .Release.Namespace }}
+data:
+  polyclave-realm.yaml: |
+    realm: {{ .Values.realm }}
+    displayName: Polyclave
+    enabled: true
+    sslRequired: external
+    registrationAllowed: false
+    resetPasswordAllowed: false
+    rememberMe: false
+    loginWithEmailAllowed: true
+    duplicateEmailsAllowed: false
+
+    # Lockout after repeated failures (on top of the Gateway's per-IP rate limits)
+    bruteForceProtected: true
+    failureFactor: 5
+    permanentLockout: false
+    waitIncrementSeconds: 60
+    maxFailureWaitSeconds: 900
+    maxDeltaTimeSeconds: 43200
+
+    passwordPolicy: "length(14) and notUsername and notEmail"
+
+    # Sessions
+    ssoSessionIdleTimeout: {{ .Values.sessions.idleSeconds }}
+    ssoSessionMaxLifespan: {{ .Values.sessions.maxSeconds }}
+    accessTokenLifespan: {{ .Values.sessions.accessTokenSeconds }}
+
+    # Authenticator codes (for users who are not platform admins)
+    otpPolicyType: totp
+    otpPolicyAlgorithm: HmacSHA1
+    otpPolicyDigits: 6
+    otpPolicyPeriod: 30
+
+    # Passkeys and security keys (required for platform admins)
+    webAuthnPolicyRpEntityName: Polyclave
+    webAuthnPolicyUserVerificationRequirement: preferred
+
+    # Record every sign-in and every admin change; also written to Keycloak's log
+    eventsEnabled: true
+    eventsExpiration: {{ mul .Values.events.keepDays 86400 }}
+    eventsListeners:
+      - jboss-logging
+    adminEventsEnabled: true
+    adminEventsDetailsEnabled: true
+
+    # Lets users register a passkey or security key from their account page
+    requiredActions:
+      - alias: webauthn-register
+        name: Webauthn Register
+        providerId: webauthn-register
+        enabled: true
+        defaultAction: false
+        priority: 70
+        config: {}
+
+    roles:
+      realm:
+        - name: platform-admin
+          description: Full administration of the Polyclave platform. Requires a passkey or security key to sign in.
+
+    groups:
+      - name: platform-admins
+        realmRoles:
+          - platform-admin
+        clientRoles:
+          realm-management:
+            - realm-admin
+
+    users:
+      - username: {{ .Values.admin.username }}
+        email: {{ .Values.admin.email }}
+        firstName: {{ .Values.admin.firstName | quote }}
+        lastName: {{ .Values.admin.lastName | quote }}
+        enabled: true
+        emailVerified: true
+        groups:
+          - platform-admins
+        # Imported users do not get the realm's default roles on their own; without them the
+        # account page (passwords, keys, sessions) answers 401
+        realmRoles:
+          - default-roles-{{ .Values.realm }}
+        credentials:
+          # set only when the account is created; afterwards the user's own password stands
+          - type: password
+            userLabel: initial
+            value: "$(env:ADMIN_FIRST_PASSWORD)"
+            temporary: true
+
+    clients:
+      - clientId: argocd
+        name: Argo CD
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        clientAuthenticatorType: client-secret
+        secret: "$(env:ARGOCD_CLIENT_SECRET)"
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        implicitFlowEnabled: false
+        serviceAccountsEnabled: false
+        rootUrl: {{ printf "https://argocd.%s" .Values.domain }}
+        redirectUris:
+          - {{ printf "https://argocd.%s/auth/callback" .Values.domain }}
+        webOrigins:
+          - {{ printf "https://argocd.%s" .Values.domain }}
+        protocolMappers:
+          - name: groups
+            protocol: openid-connect
+            protocolMapper: oidc-group-membership-mapper
+            config:
+              claim.name: groups
+              full.path: "false"
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+
+    # Sign-in: password, then a passkey or security key for platform admins,
+    # or an authenticator code for other users who have set one up.
+    browserFlow: polyclave browser
+    authenticationFlows:
+      - alias: polyclave browser
+        description: Password, then a passkey or security key for platform admins
+        providerId: basic-flow
+        topLevel: true
+        builtIn: false
+        authenticationExecutions:
+          - authenticator: auth-cookie
+            requirement: ALTERNATIVE
+            priority: 10
+            authenticatorFlow: false
+            userSetupAllowed: false
+          - authenticator: identity-provider-redirector
+            requirement: ALTERNATIVE
+            priority: 20
+            authenticatorFlow: false
+            userSetupAllowed: false
+          - flowAlias: polyclave browser forms
+            requirement: ALTERNATIVE
+            priority: 30
+            authenticatorFlow: true
+            userSetupAllowed: false
+      - alias: polyclave browser forms
+        description: Password, then the second factor that applies to the user
+        providerId: basic-flow
+        topLevel: false
+        builtIn: false
+        authenticationExecutions:
+          - authenticator: auth-username-password-form
+            requirement: REQUIRED
+            priority: 10
+            authenticatorFlow: false
+            userSetupAllowed: false
+          - flowAlias: polyclave admin second factor
+            requirement: CONDITIONAL
+            priority: 20
+            authenticatorFlow: true
+            userSetupAllowed: false
+          - flowAlias: polyclave user second factor
+            requirement: CONDITIONAL
+            priority: 30
+            authenticatorFlow: true
+            userSetupAllowed: false
+      - alias: polyclave admin second factor
+        description: Platform admins must use a passkey or security key
+        providerId: basic-flow
+        topLevel: false
+        builtIn: false
+        authenticationExecutions:
+          - authenticator: conditional-user-role
+            authenticatorConfig: is platform admin
+            requirement: REQUIRED
+            priority: 10
+            authenticatorFlow: false
+            userSetupAllowed: false
+          - authenticator: webauthn-authenticator
+            requirement: REQUIRED
+            priority: 20
+            authenticatorFlow: false
+            userSetupAllowed: false
+      - alias: polyclave user second factor
+        description: Other users enter an authenticator code if they have set one up
+        providerId: basic-flow
+        topLevel: false
+        builtIn: false
+        authenticationExecutions:
+          - authenticator: conditional-user-role
+            authenticatorConfig: is not platform admin
+            requirement: REQUIRED
+            priority: 10
+            authenticatorFlow: false
+            userSetupAllowed: false
+          - authenticator: conditional-user-configured
+            requirement: REQUIRED
+            priority: 20
+            authenticatorFlow: false
+            userSetupAllowed: false
+          - authenticator: auth-otp-form
+            requirement: REQUIRED
+            priority: 30
+            authenticatorFlow: false
+            userSetupAllowed: false
+    authenticatorConfig:
+      - alias: is platform admin
+        config:
+          condUserRole: platform-admin
+          negate: "false"
+      - alias: is not platform admin
+        config:
+          condUserRole: platform-admin
+          negate: "true"
+---
+# Applies realm-config after every successful sync, once Keycloak is healthy.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: realm-config
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 4
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: keycloak-config-cli
+          image: {{ .Values.configCli.image }}
+          env:
+            - name: KEYCLOAK_URL
+              value: http://keycloak-service.{{ .Release.Namespace }}.svc:8080
+            - name: KEYCLOAK_USER
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-bootstrap-admin
+                  key: username
+            - name: KEYCLOAK_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-bootstrap-admin
+                  key: password
+            - name: KEYCLOAK_AVAILABILITYCHECK_ENABLED
+              value: "true"
+            - name: KEYCLOAK_AVAILABILITYCHECK_TIMEOUT
+              value: 300s
+            - name: IMPORT_FILES_LOCATIONS
+              value: /config/*
+            - name: IMPORT_VARSUBSTITUTION_ENABLED
+              value: "true"
+            - name: ARGOCD_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-realm
+                  key: argocd-client-secret
+            - name: ADMIN_FIRST_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-realm
+                  key: admin-first-password
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: realm-config

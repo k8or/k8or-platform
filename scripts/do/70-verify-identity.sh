@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # 70-verify-identity.sh  [READ-ONLY]
-# Phase 3 exit test: every component healthy; Keycloak running and the polyclave realm imported;
-# sign-in published at auth.<domain> but the admin console not reachable from the internet;
-# Argo CD at argocd.<domain> offering Keycloak sign-in and refusing anonymous requests;
-# every secret in Git encrypted. Ends with the one check only a person can do: signing in.
+# Phase 3 exit test: every component healthy; Keycloak running and the polyclave realm applied
+# from Git; platform admins required to use a passkey or security key; sign-in and the polyclave
+# admin console published at auth.<domain>, the master realm not reachable from the internet;
+# sign-in pages rate limited per address; Argo CD at argocd.<domain> offering Keycloak sign-in
+# and refusing anonymous requests; every secret in Git encrypted.
+# Ends with the one check only a person can do: signing in.
+# Note: the rate limit check uses up this server's sign-in allowance for about a minute.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"
@@ -55,17 +58,62 @@ say "Keycloak"
 kc_ready() { [ "$(kubectl -n keycloak get keycloak keycloak -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')" = "True" ]; }
 wait_for "waiting for Keycloak to start (a few minutes the first time)" 600 kc_ready \
   && ok "Keycloak is ready" || fail "Keycloak not ready. Check: kubectl -n keycloak describe keycloak keycloak"
-realm_done() { [ "$(kubectl -n keycloak get keycloakrealmimport polyclave -o jsonpath='{.status.conditions[?(@.type=="Done")].status}')" = "True" ]; }
-wait_for "waiting for the realm import" 300 realm_done \
-  && ok "realm polyclave imported" || fail "realm import not done. Check: kubectl -n keycloak describe keycloakrealmimport polyclave"
+realm_done() { [ "$(kubectl -n keycloak get job realm-config -o jsonpath='{.status.succeeded}')" = "1" ]; }
+wait_for "waiting for the realm to be applied from Git" 300 realm_done \
+  && ok "realm polyclave applied from Git (job realm-config)" \
+  || fail "realm not applied. Check: kubectl -n keycloak logs job/realm-config"
+# Read the live realm as the bootstrap admin, inside the pod (nothing leaves the cluster)
+realm_json="$(kubectl -n keycloak exec -i keycloak-0 -- env \
+  KC_U="$(kubectl -n keycloak get secret keycloak-bootstrap-admin -o jsonpath='{.data.username}' | base64 -d)" \
+  KC_P="$(kubectl -n keycloak get secret keycloak-bootstrap-admin -o jsonpath='{.data.password}' | base64 -d)" \
+  bash -c 'c=/tmp/kcadm-verify.config; trap "rm -f $c" EXIT
+    /opt/keycloak/bin/kcadm.sh config credentials --config $c --server http://localhost:8080 --realm master --user "$KC_U" --password "$KC_P" >/dev/null &&
+    /opt/keycloak/bin/kcadm.sh get realms/polyclave --config $c &&
+    /opt/keycloak/bin/kcadm.sh get "authentication/flows/polyclave%20admin%20second%20factor/executions" -r polyclave --config $c' 2>/dev/null || true)"
+if [ -n "$realm_json" ]; then
+  printf '%s' "$realm_json" | python3 -c '
+import json, sys
+dec = json.JSONDecoder(); s = sys.stdin.read().strip()
+realm, i = dec.raw_decode(s); execs = dec.raw_decode(s[i:].strip())[0]
+checks = [
+    (realm.get("browserFlow") == "polyclave browser", "sign-in uses the polyclave browser flow"),
+    (realm.get("bruteForceProtected") is True, "lockout after repeated failed sign-ins is on"),
+    (realm.get("eventsEnabled") is True and realm.get("adminEventsEnabled") is True, "sign-in and admin events are recorded"),
+    (realm.get("registrationAllowed") is False, "self-registration is off"),
+    (any(e.get("providerId") == "webauthn-authenticator" and e.get("requirement") == "REQUIRED" for e in execs),
+     "platform admins must use a passkey or security key"),
+]
+bad = 0
+for good, text in checks:
+    print(("    ok    " if good else "    FAIL  ") + text)
+    bad += not good
+sys.exit(bad)' || FAILED=$((FAILED + 1))
+else
+  fail "could not read the realm as the bootstrap admin (see docs/admin/README.md, Break-glass)"
+fi
 
 say "Public addresses"
 issuer() { curl -fsS --max-time 10 "https://$AUTH/realms/polyclave/.well-known/openid-configuration" | jq -r .issuer; }
 wait_for "waiting for https://$AUTH (DNS and route)" 300 issuer \
   && { [ "$(issuer)" = "https://$AUTH/realms/polyclave" ] && ok "sign-in published at https://$AUTH/realms/polyclave" || fail "issuer is $(issuer)"; } \
   || fail "https://$AUTH/realms/polyclave not reachable"
-code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$AUTH/admin/")"
-[ "$code" = "404" ] && ok "admin console not reachable from the internet (404)" || fail "https://$AUTH/admin/ answered $code; it must not be public"
+for path in /realms/master/.well-known/openid-configuration /admin/master/console/ /admin/realms/master/users; do
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$AUTH$path")"
+  [ "$code" = "404" ] && ok "master realm closed to the internet: $path (404)" \
+    || fail "https://$AUTH$path answered $code; the master realm must not be public"
+done
+code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$AUTH/admin/polyclave/console/")"
+[ "$code" = "200" ] && ok "polyclave admin console at https://$AUTH/admin/polyclave/console/" \
+  || fail "polyclave admin console answered $code"
+# Quick requests to a sign-in page from this server: past the per-minute limit they must get 429
+limit="$(python3 -c 'import sys,yaml;print(yaml.safe_load(open(sys.argv[1]))["rateLimits"]["signInActionsPerMinute"])' "$REPO_DIR/platform/charts/identity/values.yaml")"
+got429=0
+for _ in $(seq 1 $((limit + 10))); do
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$AUTH/realms/polyclave/login-actions/authenticate")"
+  [ "$code" = "429" ] && { got429=1; break; }
+done
+[ "$got429" = "1" ] && ok "sign-in pages rate limited per address (429 past $limit a minute)" \
+  || fail "no 429 after $((limit + 10)) quick requests. Check: kubectl -n keycloak describe backendtrafficpolicy keycloak-rate-limit"
 oidc() { curl -fsS --max-time 10 "https://$ARGO/api/v1/settings" | jq -r '.oidcConfig.name // empty'; }
 wait_for "waiting for https://$ARGO" 300 oidc \
   && ok "Argo CD at https://$ARGO offers sign-in with $(oidc)" || fail "https://$ARGO does not offer Keycloak sign-in"
@@ -80,8 +128,10 @@ if [ "$FAILED" -eq 0 ]; then
   cat <<EOF
 Automatic checks passed. Last check, by you:
   1. Open https://$ARGO and choose "Log in via Keycloak".
-  2. Sign in as $(python3 -c 'import yaml;print(yaml.safe_load(open("'"$REPO_DIR"'/platform/charts/identity/values.yaml"))["admin"]["username"])') with your first password (bash scripts/do/62-keycloak-admin.sh shows it).
-  3. Set your own password and your authenticator app when asked, then confirm you see all applications.
+  2. Sign in with your password, then your passkey or security key.
+     (New install: bash scripts/do/62-keycloak-breakglass.sh first-password shows your first
+      password; Keycloak then asks for your own password and to register your passkey.)
+  3. Confirm you see all applications, and that https://$AUTH/admin/polyclave/console/ opens.
 When that works: Phase 3 exit test: PASS
 EOF
 else

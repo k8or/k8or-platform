@@ -4,8 +4,11 @@ domain: polyclave.com
 
 keycloak:
   image: ghcr.io/polyclave/mirror/keycloak/keycloak:26.8.2
-  # Admin console: only through a tunnel from the admin server (scripts/do/62-keycloak-admin.sh)
-  adminUrl: http://localhost:8180
+
+# Applies the realm settings in templates/realm-config.yaml on every sync (keycloak-config-cli,
+# built for Keycloak 26.8.1, works with the 26.8 server).
+configCli:
+  image: ghcr.io/polyclave/mirror/adorsys/keycloak-config-cli:6.6.0-26.8.1
 
 # Managed PostgreSQL port per cloud (host, user and password come from the secret keycloak-db)
 db:
@@ -14,11 +17,25 @@ db:
 
 realm: polyclave
 
-# The first platform administrator. Signs in with a one-time password (in the secret
-# keycloak-realm, shown by 62-keycloak-admin.sh), then must set a new password and an
-# authenticator app before reaching anything.
+# The first platform administrator. Created once with a one-time password (secret keycloak-realm);
+# must then set a new password and register a passkey or security key. See docs/admin/README.md.
 admin:
   username: rajmarsmarni
   email: rajmarsmarni@gmail.com
   firstName: Raj Mars
   lastName: Marni
+
+# Sessions and sign-in limits (docs/admin/README.md, Sessions)
+sessions:
+  idleSeconds: 1800        # 30 minutes without activity
+  maxSeconds: 36000        # 10 hours at most, then sign in again
+  accessTokenSeconds: 300
+
+# Requests per minute per client IP, enforced by the Gateway before Keycloak (docs/admin/README.md)
+rateLimits:
+  signInActionsPerMinute: 20      # password, passkey and code submissions
+  tokenPerMinute: 60              # token endpoint
+  allPerMinute: 600               # everything else on auth.<domain>
+
+events:
+  keepDays: 90

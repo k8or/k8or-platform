@@ -12,6 +12,9 @@ spec:
         annotations:
           {{- if eq .Values.cloud "do" }}
           service.beta.kubernetes.io/do-loadbalancer-name: {{ .Values.do.loadBalancerName | quote }}
+          # Pass each visitor's real address to Envoy (read by client-traffic.yaml), so per-address
+          # rate limits and Keycloak's records see the visitor, not the load balancer
+          service.beta.kubernetes.io/do-loadbalancer-enable-proxy-protocol: "true"
           {{- else }}
           {}
           {{- end }}

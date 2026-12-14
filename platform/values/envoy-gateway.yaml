@@ -9,3 +9,13 @@ global:
     ratelimit:
       # only runs if rate limiting is turned on
       image: ghcr.io/polyclave/mirror/envoyproxy/ratelimit:a7a61514
+
+# Per-IP rate limits (used on auth.<domain>, platform/charts/identity/templates/ratelimit.yaml).
+# Counters live in the Redis from platform/charts/ratelimit.
+config:
+  envoyGateway:
+    rateLimit:
+      backend:
+        type: Redis
+        redis:
+          url: ratelimit-redis.envoy-gateway-system.svc.cluster.local:6379
