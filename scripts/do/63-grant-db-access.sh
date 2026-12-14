@@ -21,7 +21,9 @@ PSQL_IMAGE="ghcr.io/polyclave/mirror/library/postgres:17-alpine"
 say "Finding the database (read-only)"
 DB_ID="$(doctl databases list --format ID,Name --no-header | awk -v n="$PG_NAME" '$2==n{print $1}')"
 [ -n "$DB_ID" ] || die "database $PG_NAME not found."
-ADMIN_URI="$(doctl databases connection "$DB_ID" --private --format URI --no-header)"
+# doctl 2.x masks passwords in its output unless asked with --show
+ADMIN_URI="$(doctl databases connection "$DB_ID" --private --show --format URI --no-header)"
+[[ "$ADMIN_URI" != *"*****"* ]] || die "doctl returned a masked password. Update doctl, or check its --show option."
 [[ "$ADMIN_URI" == postgresql://* ]] || die "could not read the private connection details of $PG_NAME."
 ok "$PG_NAME (private connection)"
 
