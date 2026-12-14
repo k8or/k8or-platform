@@ -138,7 +138,6 @@ bash scripts/do/62-keycloak-breakglass.sh first-password   # READ-ONLY: your one
 bash scripts/do/70-verify-identity.sh         # READ-ONLY: the exit test
 ```
 
-Deploying also turns on the PROXY protocol between the load balancer and Envoy, so the rate limits see each visitor's address; HTTPS pauses for a few seconds while both sides switch.
 
 `70-verify-identity.sh` ends with the one check only you can do: open `https://argocd.<your domain>`, choose **Log in via Keycloak**, sign in with the first password, set your own password, and register your passkey when asked. Then enroll your second key ([handbook](admin/README.md#enroll-your-passkey-or-security-key)). The rate limit check in `70` uses up the server's sign-in allowance for about a minute.
 
@@ -184,7 +183,7 @@ The state bucket is kept, so you can build again later with step 6.
 | Keycloak log: `The '--optimized' flag was used for first ever server start` | The Keycloak resource needs `startOptimized: false` (already set in `platform/charts/identity`). |
 | `realm not applied` (70) | `kubectl -n keycloak logs job/realm-config`. The job runs after every sync; after a fix, refresh the platform in Argo CD to run it again. |
 | `429 Too Many Requests` on the sign-in page | The per-address limit; wait a minute. Limits are in `platform/charts/identity/values.yaml` (`rateLimits`). |
-| Every HTTPS request fails right after the Phase 3 deploy | The load balancer and Envoy switch to the PROXY protocol together; give it 2 minutes. If it stays down: `kubectl -n envoy-gateway-system get svc -o yaml \| grep proxy-protocol` should show `"true"`. |
+| Every HTTPS address resets the connection | Run `bash scripts/do/71-check-gateway.sh` (READ-ONLY) and read the Envoy and load balancer sections. |
 | Locked out of Keycloak | [Handbook, Break-glass](admin/README.md#break-glass). |
 | Keycloak not ready after 10 minutes (70) | `kubectl -n keycloak describe keycloak keycloak` and `kubectl -n keycloak logs keycloak-0`. Usually the database: check `keycloak-db`. |
 | `BucketAlreadyExists` during step 6 | Someone else has that bucket name. Change the suffix in `do.env`. |
