@@ -1,6 +1,6 @@
 # Administrator handbook
 
-**Document version:** 1.1 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
+**Document version:** 1.2 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
 
 How people sign in to Polyclave, and every procedure an administrator follows: enrolling a passkey, adding and removing administrators, recovering from a lockout, rotating the emergency password and reviewing the records. Read it once before you become an administrator, and keep it at hand.
 
@@ -36,11 +36,11 @@ The same account is used by the job that applies the realm from Git (`realm-conf
 
 ## Enroll your passkey or security key
 
-Do this first, and do it with two keys: one you carry (your phone's passkey, or a security key on your keyring) and one you keep safe at home (a second security key). With only one, losing it means using break-glass.
+Do this first, and do it with two keys on **different devices**: one you carry (your phone, or a security key on your keyring) and one you keep safe at home (a hardware key, or a passkey on another computer). A passkey saved in your password manager is one key, however many devices it syncs to. With only one, losing it means using break-glass.
 
 1. Sign in at `https://auth.<domain>/realms/polyclave/account`.
 2. Open **Account security → Signing in**.
-3. Under **Two-factor authentication → Security key**, choose **Set up security key** and follow your browser. Your phone's passkey or a hardware key both work here. Give it a name you will recognize, such as `phone` or `yubikey-home`. (Use **Security key**, not the separate **Passkey** entry under Passwordless: the admin sign-in asks for a security key.)
+3. Under **Two-factor authentication → Passkey**, choose **Set up Passkey** and follow your browser. A phone, a password manager's passkey or a hardware key all work. Give it a name you will recognize, such as `phone` or `yubikey-home`. (Keycloak 26.8 lists security keys under **Passkey**; the **Authenticator application** entry is not accepted for administrators.)
 4. Repeat for your second key.
 5. Sign out, and sign in again with each key to prove it works.
 
@@ -160,3 +160,4 @@ Accounts, group membership and credentials are not in the file (apart from the f
 | --- | --- | --- |
 | 1.0 | 2026-12 | First version: passkeys for admins, break-glass, rate limits, records. |
 | 1.1 | 2026-12 | If the account page shows "Something went wrong" (401), the user lacks the realm's default roles. |
+| 1.2 | 2026-12 | Keys are enrolled under **Passkey** (Keycloak 26.8 wording); a second key should be a different device. |

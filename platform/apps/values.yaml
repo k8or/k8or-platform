@@ -11,8 +11,8 @@ cloud: do                   # selects platform/values/<cloud>/ and the cloud par
 domain: polyclave.com       # set from PC_DOMAIN; services are <name>.<domain>
 
 # Argo CD's built-in admin login. Stays on until you have signed in through Keycloak once;
-# then set it to false on the branch so Keycloak is the only way in (Phase 3 guide).
-argocdLocalAdmin: true
+# then set it to false so Keycloak is the only way in (Phase 3 guide). Off since Phase 3.
+argocdLocalAdmin: false
 
 chartRegistry: ghcr.io/polyclave/charts   # our mirror; Argo CD pulls charts only from here
 
