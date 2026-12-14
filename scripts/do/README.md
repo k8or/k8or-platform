@@ -22,7 +22,7 @@ Every script says on its first line whether it is **READ-ONLY** or **CHANGES** s
 | `61-write-secrets.sh` | CHANGES repo files | Phase 3: writes the encrypted secrets in `platform/secrets/do/` (never prints a value) |
 | `62-keycloak-breakglass.sh` | not logged; `rotate` CHANGES Keycloak and a secret file | Phase 3: emergency shell in the Keycloak pod (recorded), password rotation after every use, and `first-password` (READ-ONLY) for a new install. See [docs/admin](../../docs/admin/README.md) |
 | `63-grant-db-access.sh` | CHANGES the database | Phase 3: lets the keycloak and litellm users create their tables (PostgreSQL 15+ needs explicit rights on schema public) |
-| `70-verify-identity.sh` | READ-ONLY | Phase 3 exit test |
+| `70-verify-identity.sh` | READ-ONLY | Phase 3 exit test: secrets, Keycloak, sign-in controls, Argo CD and the cluster console |
 | `argocd-ui.sh` | READ-ONLY | Opens the private Argo CD page through a tunnel and prints the admin password |
 | `90-destroy-cluster.sh` | CHANGES, DELETES DATA | Deletes the cluster, database and VPC to stop charges. Asks you to type the cluster name |
 

@@ -1,0 +1,17 @@
+# Who may do what in the cluster when signing in through Keycloak (Headlamp at kube.<domain>).
+# DigitalOcean cluster sign-in turns each value of the token's team_role claim into the
+# Kubernetes group "do-role-name:<value>". The Keycloak client "kubernetes" puts the user's realm
+# roles in that claim, so members of platform-admins (role platform-admin) get cluster-admin.
+# Everyone else who signs in gets no rights. See docs/admin/README.md, Cluster console.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: polyclave-platform-admins
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: do-role-name:platform-admin

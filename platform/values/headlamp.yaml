@@ -1,0 +1,41 @@
+# Headlamp chart values, every cloud: the cluster console at kube.<domain> (Phase 3).
+# Each person signs in through Keycloak; Headlamp then acts with that person's own identity,
+# so Kubernetes RBAC decides what they can do. The address, the issuer and the callback depend
+# on the domain and are set in platform/apps/templates/headlamp.yaml.
+image:
+  registry: ghcr.io
+  repository: polyclave/mirror/headlamp-k8s/headlamp
+  tag: v0.46.0
+
+# Headlamp itself gets no rights in the cluster: no cluster-admin binding for its service account.
+clusterRoleBinding:
+  create: false
+
+config:
+  inClusterContextName: polyclave
+  sessionTTL: 36000              # 10 hours, the same as a Keycloak session
+  oidc:
+    secret:
+      create: true               # holds only the client ID, issuer and callback: no secret values
+      name: oidc
+    clientID: kubernetes         # the Keycloak client the cluster trusts (DigitalOcean cluster sign-in)
+    scopes: "profile,email"
+    usePKCE: true                # public client: no client secret anywhere
+
+httpRoute:
+  enabled: true
+  annotations:
+    polyclave.com/dns: "true"    # external-dns publishes kube.<domain>
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: polyclave
+      namespace: polyclave-gateway
+      sectionName: https
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi

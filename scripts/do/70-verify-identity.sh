@@ -5,6 +5,9 @@
 # admin console published at auth.<domain>, the master realm not reachable from the internet;
 # sign-in pages rate limited per address; Argo CD at argocd.<domain> offering Keycloak sign-in
 # and refusing anonymous requests; every secret in Git encrypted.
+# The cluster console at kube.<domain> (Headlamp): published, signing in through Keycloak,
+# the cluster trusting Keycloak (DigitalOcean cluster SSO), platform admins bound to
+# cluster-admin, and this server's kubectl still on token sign-in.
 # Ends with the one check only a person can do: signing in.
 # Note: the rate limit check uses up this server's sign-in allowance for about a minute.
 set -euo pipefail
@@ -14,12 +17,14 @@ need_cmd kubectl
 need_cmd jq
 need_cmd curl
 need_cmd python3
+need_cmd doctl
 load_versions
 load_env
 use_cluster
 FAILED=0
 AUTH="auth.$PC_DOMAIN"
 ARGO="argocd.$PC_DOMAIN"
+KUBE="kube.$PC_DOMAIN"
 
 wait_for() {
   local label="$1" limit="$2"; shift 2
@@ -123,6 +128,34 @@ admin_on="$(kubectl -n argocd get configmap argocd-cm -o jsonpath='{.data.admin\
 [ "$admin_on" = "false" ] && ok "Argo CD local admin login is off" \
   || warn "Argo CD local admin login is still on; turn it off once you have signed in through Keycloak (guide, Phase 3)"
 
+say "Cluster console"
+kube_up() { [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$KUBE/")" = "200" ]; }
+wait_for "waiting for https://$KUBE (DNS and route)" 300 kube_up \
+  && ok "Headlamp at https://$KUBE" || fail "https://$KUBE not reachable"
+args="$(kubectl -n headlamp get deploy headlamp -o json 2>/dev/null | jq -r '.spec.template.spec.containers[0].args | join(" ")')"
+case "$args" in
+  *-oidc-client-id*-oidc-idp-issuer-url*) ok "Headlamp signs people in through Keycloak" ;;
+  *) fail "Headlamp has no Keycloak sign-in (args: $args)" ;;
+esac
+kubectl get clusterrolebinding headlamp-admin >/dev/null 2>&1 \
+  && fail "Headlamp's own service account is cluster-admin (clusterRoleBinding.create must be false)" \
+  || ok "Headlamp itself has no rights; each person acts as themselves"
+[ "$(kubectl get clusterrolebinding polyclave-platform-admins -o jsonpath='{.subjects[0].name}' 2>/dev/null)" = "do-role-name:platform-admin" ] \
+  && ok "platform admins are cluster-admin when signed in through Keycloak" \
+  || fail "ClusterRoleBinding polyclave-platform-admins missing"
+sso="$(doctl kubernetes cluster get "$CLUSTER_NAME" -o json | jq -c 'if type == "array" then .[0] else . end | .sso // {}')"
+if [ "$(printf '%s' "$sso" | jq -r '.enabled // false')" = "true" ]; then
+  issuer="$(printf '%s' "$sso" | jq -r '.issuer_url // empty')"
+  [ "$issuer" = "https://auth.$PC_DOMAIN/realms/polyclave" ] && ok "the cluster trusts Keycloak ($issuer)" \
+    || fail "the cluster trusts $issuer, expected https://auth.$PC_DOMAIN/realms/polyclave"
+  [ "$(printf '%s' "$sso" | jq -r '.required // false')" = "false" ] && ok "token sign-in still allowed (this server and the scripts)" \
+    || fail "cluster SSO is required: this server's kubectl would stop working"
+else
+  fail "the cluster does not trust Keycloak yet: set PC_CLUSTER_SSO=on in do.env, then run 20 and 21"
+fi
+kubectl auth can-i '*' '*' --all-namespaces >/dev/null 2>&1 && ok "this server's kubectl still works (token sign-in)" \
+  || fail "this server's kubectl lost access"
+
 echo
 if [ "$FAILED" -eq 0 ]; then
   cat <<EOF
@@ -132,6 +165,7 @@ Automatic checks passed. Last check, by you:
      (New install: bash scripts/do/62-keycloak-breakglass.sh first-password shows your first
       password; Keycloak then asks for your own password and to register your passkey.)
   3. Confirm you see all applications, and that https://$AUTH/admin/polyclave/console/ opens.
+  4. Open https://$KUBE, choose Sign In, and confirm you see the cluster's nodes and namespaces.
 When that works: Phase 3 exit test: PASS
 EOF
 else

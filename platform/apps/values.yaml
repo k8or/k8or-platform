@@ -45,5 +45,11 @@ charts:
     upstream: https://kubernetes-sigs.github.io/external-dns/
     namespace: external-dns
 
+  headlamp:
+    chart: headlamp
+    version: 0.46.0           # Headlamp v0.46.0, the cluster console at kube.<domain>
+    upstream: https://kubernetes-sigs.github.io/headlamp/
+    namespace: headlamp
+
 # Not a chart: the Keycloak operator is vendored as manifests in platform/vendor/keycloak-operator
 # (version 26.8.2); its images are listed in mirror/images.txt like every other image.

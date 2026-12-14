@@ -124,6 +124,40 @@ data:
               access.token.claim: "true"
               userinfo.token.claim: "true"
 
+      # The cluster console (Headlamp) and the cluster itself: DigitalOcean cluster sign-in
+      # trusts tokens issued to this client. Public client with PKCE, so no secret exists.
+      # team_role carries the user's realm roles; the cluster turns each into a group
+      # "do-role-name:<role>" (bound in cluster-access.yaml).
+      - clientId: kubernetes
+        name: Cluster console
+        enabled: true
+        protocol: openid-connect
+        publicClient: true
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        implicitFlowEnabled: false
+        serviceAccountsEnabled: false
+        rootUrl: {{ printf "https://kube.%s" .Values.domain }}
+        redirectUris:
+          - {{ printf "https://kube.%s/oidc-callback" .Values.domain }}
+        webOrigins:
+          - {{ printf "https://kube.%s" .Values.domain }}
+        attributes:
+          pkce.code.challenge.method: S256
+          post.logout.redirect.uris: {{ printf "https://kube.%s/*" .Values.domain }}
+        protocolMappers:
+          - name: team_role
+            protocol: openid-connect
+            protocolMapper: oidc-usermodel-realm-role-mapper
+            config:
+              claim.name: team_role
+              multivalued: "true"
+              jsonType.label: String
+              usermodel.realmRoleMapping.rolePrefix: ""
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+
     # Sign-in: password, then a passkey or security key for platform admins,
     # or an authenticator code for other users who have set one up.
     browserFlow: polyclave browser

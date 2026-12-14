@@ -121,13 +121,13 @@ To look at Argo CD: `bash scripts/do/argocd-ui.sh` on the server, then `ssh -L 8
 
 ## 8. Phase 3: secrets and sign-in
 
-At the end of Phase 3, every secret is an encrypted file in Git, Keycloak runs at `https://auth.<your domain>` with its realm applied from Git, administrators sign in with a password and a passkey or security key, sign-in pages are rate limited per visitor, and Argo CD is at `https://argocd.<your domain>` with Keycloak sign-in. Everything is reached over the internet; nothing needs a tunnel. Nothing new is billed: it runs on the existing nodes and database. You need two passkeys or security keys (your phone can be one), and your password manager.
+At the end of Phase 3, every secret is an encrypted file in Git, Keycloak runs at `https://auth.<your domain>` with its realm applied from Git, administrators sign in with a password and a passkey or security key, sign-in pages are rate limited per visitor, Argo CD is at `https://argocd.<your domain>` with Keycloak sign-in, and the cluster console (Headlamp) is at `https://kube.<your domain>`, where you sign in to the cluster itself through Keycloak. Everything is reached over the internet; nothing needs a tunnel. Nothing new is billed: it runs on the existing nodes and database. You need two passkeys or security keys (your phone can be one), and your password manager.
 
 Read the [administrator handbook](admin/README.md) before you start: it explains the access model and every procedure after install.
 
 ```bash
 sudo bash scripts/admin/03-install-tools.sh   # adds k9s
-bash scripts/mirror/mirror-artifacts.sh       # CHANGES ghcr.io: 1 chart, 4 images; make new packages public
+bash scripts/mirror/mirror-artifacts.sh       # CHANGES ghcr.io: 2 charts, 6 images; make new packages public
 bash scripts/mirror/check-images.sh           # READ-ONLY
 bash scripts/do/60-setup-sops.sh              # CHANGES the cluster and .sops.yaml: your age key; save it in your password manager
 bash scripts/do/61-write-secrets.sh           # CHANGES repo files: encrypted secrets in platform/secrets/do/
@@ -144,6 +144,17 @@ bash scripts/do/70-verify-identity.sh         # READ-ONLY: the exit test
 **Upgrading an install from Phase 3 part 1** (authenticator app, no passkey): mirror (one new image), commit, push, run `42-deploy-platform.sh`, then sign in to `https://argocd.<your domain>` right away. After your password, Keycloak asks you to register a security key: use your phone or a hardware key. Then enroll your second key in the account console (**Two-factor authentication → Passkey → Set up Passkey**) and run `70-verify-identity.sh`. (Part 1's account page answers 401, because the first administrator was imported without the realm's default roles; part 2 grants them, so keys are enrolled after the deploy.)
 
 Then turn off Argo CD's built-in admin login, so Keycloak is the only way in: set `argocdLocalAdmin: false` in `platform/apps/values.yaml`, commit, push, and run `70-verify-identity.sh` again. If sign-in ever breaks, `bash scripts/do/argocd-ui.sh` still reaches Argo CD through a tunnel.
+
+**Cluster console.** Once Keycloak runs, let the cluster trust it, so you can sign in to `https://kube.<your domain>`:
+
+```bash
+nano ~/.polyclave/do.env                      # set PC_CLUSTER_SSO=on
+bash scripts/do/20-plan-cluster.sh            # READ-ONLY: shows one change, the sso block on the cluster
+bash scripts/do/21-apply-cluster.sh           # CHANGES the cluster: trusts Keycloak; token sign-in stays on
+bash scripts/do/70-verify-identity.sh         # READ-ONLY: "the cluster trusts Keycloak"
+```
+
+Then open `https://kube.<your domain>`, choose **Sign In**, and check that you see the nodes. Only members of `platform-admins` with a verified email see anything ([handbook, Cluster console](admin/README.md#cluster-console)). `kubectl` on the server is not affected.
 
 The Keycloak admin console is at `https://auth.<your domain>/admin/polyclave/console/`. Keycloak's own master realm is closed to the internet; for emergencies, `62-keycloak-breakglass.sh` reaches it from the server ([handbook, Break-glass](admin/README.md#break-glass)).
 
@@ -184,6 +195,7 @@ The state bucket is kept, so you can build again later with step 6.
 | `realm not applied` (70) | `kubectl -n keycloak logs job/realm-config`. The job runs after every sync; after a fix, refresh the platform in Argo CD to run it again. |
 | `429 Too Many Requests` on the sign-in page | The per-address limit; wait a minute. Limits are in `platform/charts/identity/values.yaml` (`rateLimits`). |
 | Every HTTPS address resets the connection | Run `bash scripts/do/71-check-gateway.sh` (READ-ONLY) and read the Envoy and load balancer sections. |
+| Headlamp shows nothing, or says you are not allowed | [Handbook, Cluster console](admin/README.md#cluster-console): verified email, `platform-admins`, and `PC_CLUSTER_SSO=on` applied with 20 and 21. |
 | Locked out of Keycloak | [Handbook, Break-glass](admin/README.md#break-glass). |
 | Keycloak not ready after 10 minutes (70) | `kubectl -n keycloak describe keycloak keycloak` and `kubectl -n keycloak logs keycloak-0`. Usually the database: check `keycloak-db`. |
 | `BucketAlreadyExists` during step 6 | Someone else has that bucket name. Change the suffix in `do.env`. |

@@ -1,6 +1,6 @@
 # Administrator handbook
 
-**Document version:** 1.2 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
+**Document version:** 1.3 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
 
 How people sign in to Polyclave, and every procedure an administrator follows: enrolling a passkey, adding and removing administrators, recovering from a lockout, rotating the emergency password and reviewing the records. Read it once before you become an administrator, and keep it at hand.
 
@@ -15,6 +15,7 @@ Everything is reached over the internet at `https://<name>.<your domain>`. Nothi
 | `https://auth.<domain>/realms/polyclave/account` | Your own account: password, passkeys, sessions | Every user |
 | `https://auth.<domain>/admin/polyclave/console/` | The admin console for the polyclave realm | Members of `platform-admins` |
 | `https://argocd.<domain>` | Argo CD, the deployment console | Members of `platform-admins`, through Keycloak |
+| `https://kube.<domain>` | Headlamp, the cluster console | Members of `platform-admins`, through Keycloak; each person acts as themselves |
 | `https://auth.<domain>/realms/master`, `/admin/master` | Keycloak's own master realm | Nobody: the Gateway answers 404 |
 
 Sign-in rules:
@@ -50,7 +51,7 @@ On a new install, the first sign-in asks you to register a passkey before you ca
 
 The rule: **a person gets a second factor before they get admin rights.** Adding someone to `platform-admins` first would let anyone who learned their password register a passkey in their name.
 
-1. In the admin console, **Users → Add user**. Fill in username, email, first and last name. Leave **Groups** empty.
+1. In the admin console, **Users → Add user**. Fill in username, email, first and last name, and turn on **Email verified** (the cluster console needs it). Leave **Groups** empty.
 2. **Credentials → Set password**: a long random password, **Temporary** on. Give it to them by a different channel from the username (for example, username by email, password read over a call).
 3. Ask them to sign in at `https://auth.<domain>/realms/polyclave/account`, set their own password, and enroll **two** passkeys or security keys ([above](#enroll-your-passkey-or-security-key)).
 4. Check **Users → them → Credentials**: you see a password and at least one `webauthn` credential. Confirm with them, by voice or video, that they just registered it.
@@ -144,6 +145,23 @@ Sign in at `https://argocd.<domain>` with **Log in via Keycloak**. Keycloak asks
 
 If your account page shows **Something went wrong** and the browser console shows `401` for `/account/`, the account lacks the realm's default roles. In the admin console: **Users → them → Role mapping → Assign role → `default-roles-polyclave`**. (The first administrator gets it from Git.)
 
+## Cluster console
+
+`https://kube.<domain>` is Headlamp, a view of everything in the cluster: nodes, workloads, logs, events. Choose **Sign In**; Keycloak asks for your password and passkey (or reuses your session).
+
+How it works, so you can reason about access:
+
+- Headlamp holds no rights of its own. It passes your Keycloak sign-in to the cluster, and the cluster decides.
+- The cluster trusts Keycloak through DigitalOcean cluster sign-in (`PC_CLUSTER_SSO=on`, applied by OpenTofu). It reads two things from your sign-in: your **email** (your name in the cluster) and **team_role**, a list of your realm roles. Each role becomes a group `do-role-name:<role>`.
+- `do-role-name:platform-admin` is bound to `cluster-admin` (`platform/charts/identity/templates/cluster-access.yaml`). Anyone else who signs in can see nothing.
+- The email must be marked verified in Keycloak, or the cluster refuses the sign-in. When you add a person, turn on **Email verified**.
+- Never create realm roles named after DigitalOcean's own team roles (`Owner`, `Member`, `Biller`, `Modifier`, `Resource Viewer`): DigitalOcean grants those groups rights in the cluster by itself.
+- The admin server's `kubectl` and every script keep using DigitalOcean token sign-in. Cluster sign-in through Keycloak is an addition, never required.
+
+To give someone read-only access later, create a realm role (for example `cluster-viewer`), bind `do-role-name:cluster-viewer` to the `view` ClusterRole in `cluster-access.yaml` through a pull request, and give them the role.
+
+If Headlamp says you are not allowed to see anything: check that your email is verified, that you are in `platform-admins`, and that `bash scripts/do/70-verify-identity.sh` shows "the cluster trusts Keycloak".
+
 ## Changing the sign-in settings
 
 The realm is applied from `realm-config.yaml` after every Argo CD sync, by the job `realm-config` in the `keycloak` namespace. A setting changed in the admin console that is also in that file is put back at the next sync. To change sign-in:
@@ -161,3 +179,4 @@ Accounts, group membership and credentials are not in the file (apart from the f
 | 1.0 | 2026-12 | First version: passkeys for admins, break-glass, rate limits, records. |
 | 1.1 | 2026-12 | If the account page shows "Something went wrong" (401), the user lacks the realm's default roles. |
 | 1.2 | 2026-12 | Keys are enrolled under **Passkey** (Keycloak 26.8 wording); a second key should be a different device. |
+| 1.3 | 2026-12 | Cluster console (Headlamp at `kube.<domain>`) and cluster sign-in through Keycloak. |
