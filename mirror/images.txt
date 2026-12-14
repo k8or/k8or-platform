@@ -30,5 +30,8 @@ quay.io/isindir/sops-secrets-operator:0.22.5
 quay.io/keycloak/keycloak-operator:26.8.2
 quay.io/keycloak/keycloak:26.8.2
 
+# psql, used once by scripts/do/63-grant-db-access.sh to grant app users their database rights
+docker.io/library/postgres:17-alpine
+
 # Phase 2 test page (platform/charts/hello)
 docker.io/nginxinc/nginx-unprivileged:stable-alpine

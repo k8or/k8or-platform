@@ -130,6 +130,7 @@ bash scripts/mirror/check-images.sh           # READ-ONLY
 bash scripts/do/60-setup-sops.sh              # CHANGES the cluster and .sops.yaml: your age key; save it in your password manager
 bash scripts/do/61-write-secrets.sh           # CHANGES repo files: encrypted secrets in platform/secrets/do/
 git add .sops.yaml platform/secrets/do && git commit -m "Encrypted secrets for Phase 3" && git push
+bash scripts/do/63-grant-db-access.sh         # CHANGES the database: app users may create their tables
 bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: deploys your branch
 bash scripts/do/70-verify-identity.sh         # READ-ONLY: the exit test
 ```
@@ -172,6 +173,8 @@ The state bucket is kept, so you can build again later with step 6.
 | Certificate not ready after 15 minutes (50) | `kubectl -n polyclave-gateway describe certificate wildcard-tls` and `kubectl -n cert-manager logs deploy/cert-manager`. Usually the Domains token or a typo in `PC_DOMAIN`. |
 | `encrypted secrets need the age key in the cluster` (42) | Run `60-setup-sops.sh` first. |
 | A component cannot find a secret (Phase 3) | `kubectl -n sops-secrets-operator logs deploy/sops-secrets-operator`. Usually the age key in the cluster does not match `.sops.yaml`. |
+| Keycloak log: `permission denied for schema public` | Run `63-grant-db-access.sh`, then `kubectl -n keycloak delete pod keycloak-0`. |
+| Keycloak log: `The '--optimized' flag was used for first ever server start` | The Keycloak resource needs `startOptimized: false` (already set in `platform/charts/identity`). |
 | Keycloak not ready after 10 minutes (70) | `kubectl -n keycloak describe keycloak keycloak` and `kubectl -n keycloak logs keycloak-0`. Usually the database: check `keycloak-db`. |
 | `BucketAlreadyExists` during step 6 | Someone else has that bucket name. Change the suffix in `do.env`. |
 | `the saved plan is more than an hour old` | Run `20-plan-cluster.sh` again, read it, then apply. |
