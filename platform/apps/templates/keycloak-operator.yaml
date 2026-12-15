@@ -1,0 +1,2 @@
+{{- /* The official Keycloak operator, vendored in platform/vendor/keycloak-operator. */}}
+{{- include "polyclave.pathApp" (dict "root" . "name" "keycloak-operator" "namespace" "keycloak" "path" "platform/vendor/keycloak-operator" "wave" "2") }}

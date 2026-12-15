@@ -4,7 +4,8 @@
 # cluster as the secret digitalocean-dns, in the namespaces of external-dns (writes DNS records)
 # and cert-manager (proves domain ownership to Let's Encrypt). The token never goes into Git.
 # Checks first that the token can read your domain. Safe to re-run: it replaces the secret.
-# (Phase 3 moves secrets to SOPS-encrypted files in Git.)
+# Phase 2 only. From Phase 3 the token is an encrypted file in Git (do-dns-token, written by
+# 61-write-secrets.sh) and this secret is no longer read; it can be deleted after Phase 3.
 set -euo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "$0")/lib.sh"

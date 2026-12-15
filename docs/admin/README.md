@@ -1,0 +1,182 @@
+# Administrator handbook
+
+**Document version:** 1.3 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
+
+How people sign in to Polyclave, and every procedure an administrator follows: enrolling a passkey, adding and removing administrators, recovering from a lockout, rotating the emergency password and reviewing the records. Read it once before you become an administrator, and keep it at hand.
+
+Every change to how sign-in works is made in Git and reviewed in a pull request. The admin console is for people (accounts, group membership, credentials), not for settings.
+
+## The access model
+
+Everything is reached over the internet at `https://<name>.<your domain>`. Nothing needs a tunnel or `localhost`.
+
+| Address | What it is | Who signs in, and how |
+| --- | --- | --- |
+| `https://auth.<domain>/realms/polyclave/account` | Your own account: password, passkeys, sessions | Every user |
+| `https://auth.<domain>/admin/polyclave/console/` | The admin console for the polyclave realm | Members of `platform-admins` |
+| `https://argocd.<domain>` | Argo CD, the deployment console | Members of `platform-admins`, through Keycloak |
+| `https://kube.<domain>` | Headlamp, the cluster console | Members of `platform-admins`, through Keycloak; each person acts as themselves |
+| `https://auth.<domain>/realms/master`, `/admin/master` | Keycloak's own master realm | Nobody: the Gateway answers 404 |
+
+Sign-in rules:
+
+- **Platform admins** (group `platform-admins`): password, then a **passkey or security key**. Nothing else is accepted. A passkey cannot be phished: it only works on the real `auth.<domain>`.
+- **Other users** (from Phase 5): password, then an authenticator code if they have set one up.
+- **Lockout:** 5 wrong passwords lock the account, starting at 1 minute and growing to 15 minutes. It unlocks by itself.
+- **Rate limits,** per visitor address, enforced by the Gateway before Keycloak sees the request: 20 sign-in form submissions a minute, 60 token requests a minute, 600 requests of any kind a minute. Past the limit the visitor gets `429 Too Many Requests` until the minute is up.
+- **Sessions:** signed out after 30 minutes idle, and after 10 hours in any case. Access tokens last 5 minutes.
+- **Records:** every sign-in, failed sign-in and admin change is recorded for 90 days.
+
+These values live in `platform/charts/identity/values.yaml` (`sessions`, `rateLimits`, `events`) and in `platform/charts/identity/templates/realm-config.yaml`. To change one, change the file in a pull request.
+
+### The master realm and the break-glass path
+
+Keycloak keeps its own administrator in a separate realm called `master`. That account can do anything, so it is never reachable from the internet. It is used in one way only: from the admin server, with `62-keycloak-breakglass.sh`, which opens a shell inside the Keycloak pod. Every use is recorded, and the password is changed after every use. See [Break-glass](#break-glass).
+
+The same account is used by the job that applies the realm from Git (`realm-config`), inside the cluster.
+
+## Enroll your passkey or security key
+
+Do this first, and do it with two keys on **different devices**: one you carry (your phone, or a security key on your keyring) and one you keep safe at home (a hardware key, or a passkey on another computer). A passkey saved in your password manager is one key, however many devices it syncs to. With only one, losing it means using break-glass.
+
+1. Sign in at `https://auth.<domain>/realms/polyclave/account`.
+2. Open **Account security → Signing in**.
+3. Under **Two-factor authentication → Passkey**, choose **Set up Passkey** and follow your browser. A phone, a password manager's passkey or a hardware key all work. Give it a name you will recognize, such as `phone` or `yubikey-home`. (Keycloak 26.8 lists security keys under **Passkey**; the **Authenticator application** entry is not accepted for administrators.)
+4. Repeat for your second key.
+5. Sign out, and sign in again with each key to prove it works.
+
+On a new install, the first sign-in asks you to register a passkey before you can continue: do steps 4 and 5 right after.
+
+## Add an administrator
+
+The rule: **a person gets a second factor before they get admin rights.** Adding someone to `platform-admins` first would let anyone who learned their password register a passkey in their name.
+
+1. In the admin console, **Users → Add user**. Fill in username, email, first and last name, and turn on **Email verified** (the cluster console needs it). Leave **Groups** empty.
+2. **Credentials → Set password**: a long random password, **Temporary** on. Give it to them by a different channel from the username (for example, username by email, password read over a call).
+3. Ask them to sign in at `https://auth.<domain>/realms/polyclave/account`, set their own password, and enroll **two** passkeys or security keys ([above](#enroll-your-passkey-or-security-key)).
+4. Check **Users → them → Credentials**: you see a password and at least one `webauthn` credential. Confirm with them, by voice or video, that they just registered it.
+5. **Groups → Join group → `platform-admins`.**
+6. Record it in the change log of your team (who, when, why, who approved).
+
+## Remove an administrator
+
+Do all of this at once, when their access must end:
+
+1. **Users → them → Groups**: leave `platform-admins`.
+2. **Users → them → Sessions → Sign out** (ends every session now).
+3. **Details → Enabled: off** if they should not sign in at all. Prefer disabling to deleting, so the records still name them.
+4. If they ever held the break-glass password or the age key, [rotate the break-glass password](#rotate-the-break-glass-password) and follow `platform/secrets/README.md` for the age key.
+
+## Someone lost a passkey
+
+If they still have their second key, they sign in with it, open **Account security → Signing in**, and delete the lost one. Then they enroll a replacement.
+
+If they have no working key, another administrator does this in the admin console:
+
+1. Confirm it is really them, by voice or video.
+2. **Users → them → Credentials**: delete the lost `webauthn` credential.
+3. They sign in right away: after the password, Keycloak asks them to register a new passkey. Stay on the call until they have done it, because until then their password alone is enough to register one.
+
+If **no** administrator can sign in, use break-glass.
+
+## Break-glass
+
+For emergencies only: every administrator locked out, every key lost, or a broken sign-in flow. It works from the admin server, through `kubectl`, and never through the internet.
+
+```bash
+cd ~/github/polyclave
+bash scripts/do/62-keycloak-breakglass.sh          # asks for a reason, which is recorded
+```
+
+You get a `break-glass>` shell inside the Keycloak pod, with `kcadm.sh` signed in to the master realm. It prints the common fixes; for example, to let an administrator register a new passkey:
+
+```bash
+kcadm.sh get users -r polyclave -q username=<name> --fields id,username,enabled
+kcadm.sh get users/<id>/credentials -r polyclave
+kcadm.sh delete users/<id>/credentials/<credential-id> -r polyclave
+kcadm.sh delete attack-detection/brute-force/users/<id> -r polyclave   # if the account is locked
+```
+
+Then have them sign in at once and register a new key, as in [Someone lost a passkey](#someone-lost-a-passkey). Type `exit` to leave.
+
+If the sign-in flow itself is broken, fix it in Git (it lives in `realm-config.yaml`) and push. As a stopgap, this puts the realm back on Keycloak's built-in sign-in until the next sync:
+
+```bash
+kcadm.sh update realms/polyclave -s browserFlow=browser
+```
+
+### Rotate the break-glass password
+
+Required after every use, and whenever someone who held it leaves:
+
+```bash
+bash scripts/do/62-keycloak-breakglass.sh rotate   # CHANGES Keycloak and the encrypted secret file
+git add platform/secrets/do/keycloak.sops.yaml
+git commit -m "Rotate Keycloak bootstrap admin password"
+git push
+```
+
+The script sets the new password in Keycloak and writes it, encrypted, to Git, so the cluster secret matches after the push. Nobody needs to see it.
+
+### What is recorded
+
+`~/.polyclave/logs/breakglass.log` on the admin server: the date, the server user, the reason, when the shell closed, and each rotation. The script does not record the password and turns off the normal run log while it runs. Keycloak's admin events record every change made in the shell.
+
+## Review the records
+
+Once a month, and after any break-glass use:
+
+1. In the admin console, **Events → User events**: look for `LOGIN_ERROR` bursts, sign-ins at odd hours or from unexpected places, and `UPDATE_CREDENTIAL` or `REMOVE_CREDENTIAL` that nobody asked for.
+2. **Events → Admin events**: every change made in the console or by break-glass. Each should match a request you know about.
+3. **Groups → `platform-admins` → Members**: everyone listed should still need it.
+4. `cat ~/.polyclave/logs/breakglass.log` on the admin server: every entry should have a matching rotation.
+
+The rate limits and lockout are also visible from outside: `bash scripts/do/70-verify-identity.sh` checks them.
+
+## First administrator on a new install
+
+On a new install, `platform/charts/identity/values.yaml` (`admin`) names the first administrator, who is created once with a random one-time password:
+
+```bash
+bash scripts/do/62-keycloak-breakglass.sh first-password   # READ-ONLY; recorded
+```
+
+Sign in at `https://argocd.<domain>` with **Log in via Keycloak**. Keycloak asks for your own password, then for your passkey. Enroll your second key right after. The one-time password stops working once you have set your own.
+
+If your account page shows **Something went wrong** and the browser console shows `401` for `/account/`, the account lacks the realm's default roles. In the admin console: **Users → them → Role mapping → Assign role → `default-roles-polyclave`**. (The first administrator gets it from Git.)
+
+## Cluster console
+
+`https://kube.<domain>` is Headlamp, a view of everything in the cluster: nodes, workloads, logs, events. Choose **Sign In**; Keycloak asks for your password and passkey (or reuses your session).
+
+How it works, so you can reason about access:
+
+- Headlamp holds no rights of its own. It passes your Keycloak sign-in to the cluster, and the cluster decides.
+- The cluster trusts Keycloak through DigitalOcean cluster sign-in (`PC_CLUSTER_SSO=on`, applied by OpenTofu). It reads two things from your sign-in: your **email** (your name in the cluster) and **team_role**, a list of your realm roles. Each role becomes a group `do-role-name:<role>`.
+- `do-role-name:platform-admin` is bound to `cluster-admin` (`platform/charts/identity/templates/cluster-access.yaml`). Anyone else who signs in can see nothing.
+- The email must be marked verified in Keycloak, or the cluster refuses the sign-in. When you add a person, turn on **Email verified**.
+- Never create realm roles named after DigitalOcean's own team roles (`Owner`, `Member`, `Biller`, `Modifier`, `Resource Viewer`): DigitalOcean grants those groups rights in the cluster by itself.
+- The admin server's `kubectl` and every script keep using DigitalOcean token sign-in. Cluster sign-in through Keycloak is an addition, never required.
+
+To give someone read-only access later, create a realm role (for example `cluster-viewer`), bind `do-role-name:cluster-viewer` to the `view` ClusterRole in `cluster-access.yaml` through a pull request, and give them the role.
+
+If Headlamp says you are not allowed to see anything: check that your email is verified, that you are in `platform-admins`, and that `bash scripts/do/70-verify-identity.sh` shows "the cluster trusts Keycloak".
+
+## Changing the sign-in settings
+
+The realm is applied from `realm-config.yaml` after every Argo CD sync, by the job `realm-config` in the `keycloak` namespace. A setting changed in the admin console that is also in that file is put back at the next sync. To change sign-in:
+
+1. Edit `platform/charts/identity/values.yaml` or `templates/realm-config.yaml` on a branch.
+2. Deploy the branch and run `70-verify-identity.sh`; check the job: `kubectl -n keycloak logs job/realm-config`.
+3. Pull request, review, merge.
+
+Accounts, group membership and credentials are not in the file (apart from the first administrator's account), so the console is the place for those.
+
+## Document history
+
+| Version | Date | Change |
+| --- | --- | --- |
+| 1.0 | 2026-12 | First version: passkeys for admins, break-glass, rate limits, records. |
+| 1.1 | 2026-12 | If the account page shows "Something went wrong" (401), the user lacks the realm's default roles. |
+| 1.2 | 2026-12 | Keys are enrolled under **Passkey** (Keycloak 26.8 wording); a second key should be a different device. |
+| 1.3 | 2026-12 | Cluster console (Headlamp at `kube.<domain>`) and cluster sign-in through Keycloak. |

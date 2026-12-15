@@ -3,7 +3,8 @@
 # Copies every pinned platform chart (platform/apps/values.yaml) and container image
 # (mirror/images.txt) into our registry: charts to ghcr.io/polyclave/charts, images to
 # ghcr.io/polyclave/mirror. Shows what it will copy and asks first; AUTO_APPROVE=1 skips that.
-# Never overwrites: a copy that exists with different content stops the script.
+# Never overwrites: if upstream later rebuilds a tag we already hold, our copy is kept and the
+# script says so. A newer build comes in only through a new tag in mirror/images.txt.
 # Safe to re-run: anything already copied is skipped. Then checks that every copy is public,
 # because clusters pull without credentials.
 # Changes nothing in any cluster or cloud account.
@@ -36,9 +37,13 @@ while read -r src; do
   dst="$(mirror_of "$src")"
   src_digest="$(crane digest "$src" 2>/dev/null)" || die "cannot read upstream image $src (wrong name or tag?)"
   if dst_digest="$(crane digest "$dst" 2>/dev/null)"; then
-    [ "$dst_digest" = "$src_digest" ] \
-      || die "$dst exists with different content than $src. Mirror copies are never overwritten: use a new tag."
-    ok "image ${src#*/} already mirrored"
+    if [ "$dst_digest" = "$src_digest" ]; then
+      ok "image ${src#*/} already mirrored"
+    else
+      # Upstream rebuilt the same tag (common for security rebuilds). Our copy is the pinned,
+      # tested one and stays as it is; a newer build is taken only through a new tag.
+      warn "image ${src#*/} kept: upstream has since rebuilt this tag; our tested copy is unchanged"
+    fi
   else
     IMAGE_TODO+=("$src")
     echo "    copy  image $src"

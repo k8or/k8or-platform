@@ -17,7 +17,7 @@ WAIT_LIMIT=900   # seconds
 say "Cluster credentials"
 doctl kubernetes cluster get "$CLUSTER" --format Name --no-header >/dev/null 2>&1 \
   || die "cluster $CLUSTER not found. Run 20-plan-cluster.sh and 21-apply-cluster.sh first."
-KUBECONFIG="$KUBECONFIG_DO" doctl kubernetes cluster kubeconfig save "$CLUSTER" --set-current-context >/dev/null
+KUBECONFIG="$KUBECONFIG_DO" doctl kubernetes cluster kubeconfig save "$CLUSTER" --set-current-context --type token >/dev/null  # token sign-in, also when cluster SSO is on
 chmod 600 "$KUBECONFIG_DO" 2>/dev/null || true
 export KUBECONFIG="$KUBECONFIG_DO"
 ok "saved to $KUBECONFIG_DO (it signs in through doctl, so it does not expire)"

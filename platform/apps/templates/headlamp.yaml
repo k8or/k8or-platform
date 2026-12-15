@@ -1,0 +1,12 @@
+{{- /* Headlamp, the cluster console at kube.<domain>. After Keycloak (wave 3), because people
+sign in through it. Values that depend on the domain are computed here; the rest are in
+platform/values/headlamp.yaml. */}}
+{{- $d := .Values.domain }}
+{{- $vals := printf `config:
+  oidc:
+    issuerURL: https://auth.%s/realms/polyclave
+    callbackURL: https://kube.%s/oidc-callback
+httpRoute:
+  hostnames:
+    - kube.%s` $d $d $d }}
+{{- include "polyclave.chartApp" (dict "root" . "name" "headlamp" "release" "headlamp" "chart" .Values.charts.headlamp "wave" "4" "prune" true "cascade" true "valuesYaml" $vals) }}

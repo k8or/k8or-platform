@@ -74,3 +74,26 @@ variable "backups_bucket" {
     error_message = "Use 3 to 63 lowercase letters, digits and hyphens."
   }
 }
+
+variable "cluster_sso" {
+  description = "Let people sign in to the cluster through Keycloak (DigitalOcean cluster SSO). Set by scripts/do (PC_CLUSTER_SSO=on)."
+  type        = bool
+  default     = false
+}
+
+variable "sso_issuer_url" {
+  description = "Keycloak realm URL the cluster trusts, https://auth.<domain>/realms/polyclave. Set by scripts/do."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.sso_issuer_url == "" || can(regex("^https://", var.sso_issuer_url))
+    error_message = "The issuer must be an https:// address."
+  }
+}
+
+variable "sso_client_id" {
+  description = "Keycloak client whose tokens the cluster accepts (the cluster console uses the same one)."
+  type        = string
+  default     = "kubernetes"
+}

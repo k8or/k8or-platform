@@ -9,17 +9,24 @@ Everything that runs inside the cluster, installed by Argo CD from this folder. 
 | `values/<cloud>/<component>.yaml` | Chart values for one cloud only (for example DigitalOcean DNS for external-dns) |
 | `charts/gateway/` | The shared HTTPS entry point: GatewayClass, Gateway for `*.<domain>`, HTTP-to-HTTPS redirect, Let's Encrypt issuers |
 | `charts/hello/` | Phase 2 test page at `app.<domain>` |
+| `charts/identity/` | Keycloak at `auth.<domain>`, the `polyclave` realm and its clients |
+| `secrets/<cloud>/` | Encrypted secrets (SOPS), decrypted inside the cluster ([README](secrets/README.md)) |
+| `vendor/` | Upstream manifests kept unchanged in Git, such as the Keycloak operator |
 
-## Components (Phase 2)
+## Components
 
 | Application | Sync wave | What it does |
 | --- | --- | --- |
-| `argocd` | -1 | Argo CD upgrades itself from Git (first install: `scripts/do/40-install-argocd.sh`) |
+| `argocd` | -1 | Argo CD upgrades itself from Git (first install: `scripts/do/40-install-argocd.sh`); at `argocd.<domain>` with Keycloak sign-in |
 | `envoy-gateway` | 0 | Gateway API types and the Envoy Gateway controller; creates the cloud load balancer |
-| `cert-manager` | 1 | Certificates from Let's Encrypt, issued for the Gateway through DNS-01 |
-| `external-dns` | 1 | Writes DNS records for routes annotated `polyclave.com/dns: "true"`; never deletes, never touches records it did not create |
-| `gateway` | 2 | `charts/gateway` |
-| `hello` | 3 | `charts/hello` |
+| `sops-secrets-operator` | 0 | Decrypts the encrypted secrets in `secrets/<cloud>/` inside the cluster |
+| `secrets` | 1 | The encrypted secrets themselves, and the namespaces they go into |
+| `cert-manager` | 2 | Certificates from Let's Encrypt, issued for the Gateway through DNS-01 |
+| `external-dns` | 2 | Writes DNS records for routes annotated `polyclave.com/dns: "true"`; never deletes, never touches records it did not create |
+| `keycloak-operator` | 2 | The official Keycloak operator (`vendor/keycloak-operator`) |
+| `gateway` | 3 | `charts/gateway` |
+| `identity` | 3 | `charts/identity`: Keycloak, the realm, the public sign-in route |
+| `hello` | 4 | `charts/hello` |
 
 ## How a change reaches the cluster
 

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: ratelimit
+description: Redis that holds the counters for Envoy Gateway's per-IP rate limits (sign-in pages at auth.<domain>)
+type: application
+version: 0.1.0

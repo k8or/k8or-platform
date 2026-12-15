@@ -11,6 +11,12 @@ load_env
 set_tofu_vars
 [ -n "${K8S_MINOR_DO:-}" ] || die "K8S_MINOR_DO is empty in versions.lock"
 
+if [ "$PC_CLUSTER_SSO" = "on" ]; then
+  # DigitalOcean checks the issuer when SSO is turned on: Keycloak must answer first
+  curl -fsS --max-time 10 "https://auth.$PC_DOMAIN/realms/polyclave/.well-known/openid-configuration" >/dev/null \
+    || die "PC_CLUSTER_SSO=on, but https://auth.$PC_DOMAIN/realms/polyclave does not answer. Finish Phase 3 (Keycloak) first, or set PC_CLUSTER_SSO=off."
+fi
+
 DIR="$TOFU_DO_DIR/cluster"
 PLAN="$PLAN_DIR/cluster.tfplan"
 BACKEND="$(write_backend_config)"

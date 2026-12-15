@@ -1,0 +1,3 @@
+{{- /* Counters for the Gateway's per-IP rate limits. Same wave as Envoy Gateway, which
+starts its rate limit service pointing at this Redis (platform/values/envoy-gateway.yaml). */}}
+{{- include "polyclave.localApp" (dict "root" . "name" "ratelimit" "namespace" "envoy-gateway-system" "wave" "0") }}

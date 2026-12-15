@@ -1,6 +1,6 @@
 # Deploy on DigitalOcean
 
-**Covers:** v0.2 Phase 1, the cluster, and Phase 2, GitOps and HTTPS · **Maturity:** Phase 1 and Phase 2 lab-tested · **Time:** about 30 minutes per phase, much of it waiting
+**Covers:** v0.2 Phase 1, the cluster; Phase 2, GitOps and HTTPS; Phase 3, secrets and sign-in · **Maturity:** Phases 1 and 2 lab-tested, Phase 3 implemented · **Time:** about 30 minutes per phase, much of it waiting
 
 At the end you have, in your own DigitalOcean account: a private network, a Kubernetes cluster of 3 nodes that can grow to 4, a managed PostgreSQL database for the platform, a bucket for backups, and `kubectl` on your machine pointed at the cluster. The later phases (HTTPS, sign-in, the model gateway, the workspace) build on this one.
 
@@ -119,6 +119,45 @@ bash scripts/do/50-verify-platform.sh     # READ-ONLY: the exit test
 
 To look at Argo CD: `bash scripts/do/argocd-ui.sh` on the server, then `ssh -L 8080:127.0.0.1:8080 <you>@<server>` from your PC and open `https://localhost:8080`.
 
+## 8. Phase 3: secrets and sign-in
+
+At the end of Phase 3, every secret is an encrypted file in Git, Keycloak runs at `https://auth.<your domain>` with its realm applied from Git, administrators sign in with a password and a passkey or security key, sign-in pages are rate limited per visitor, Argo CD is at `https://argocd.<your domain>` with Keycloak sign-in, and the cluster console (Headlamp) is at `https://kube.<your domain>`, where you sign in to the cluster itself through Keycloak. Everything is reached over the internet; nothing needs a tunnel. Nothing new is billed: it runs on the existing nodes and database. You need two passkeys or security keys (your phone can be one), and your password manager.
+
+Read the [administrator handbook](admin/README.md) before you start: it explains the access model and every procedure after install.
+
+```bash
+sudo bash scripts/admin/03-install-tools.sh   # adds k9s
+bash scripts/mirror/mirror-artifacts.sh       # CHANGES ghcr.io: 2 charts, 6 images; make new packages public
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/60-setup-sops.sh              # CHANGES the cluster and .sops.yaml: your age key; save it in your password manager
+bash scripts/do/61-write-secrets.sh           # CHANGES repo files: encrypted secrets in platform/secrets/do/
+git add .sops.yaml platform/secrets/do && git commit -m "Encrypted secrets for Phase 3" && git push
+bash scripts/do/63-grant-db-access.sh         # CHANGES the database: app users may create their tables
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: deploys your branch
+bash scripts/do/62-keycloak-breakglass.sh first-password   # READ-ONLY: your one-time first password
+bash scripts/do/70-verify-identity.sh         # READ-ONLY: the exit test
+```
+
+
+`70-verify-identity.sh` ends with the one check only you can do: open `https://argocd.<your domain>`, choose **Log in via Keycloak**, sign in with the first password, set your own password, and register your passkey when asked. Then enroll your second key ([handbook](admin/README.md#enroll-your-passkey-or-security-key)). The rate limit check in `70` uses up the server's sign-in allowance for about a minute.
+
+**Upgrading an install from Phase 3 part 1** (authenticator app, no passkey): mirror (one new image), commit, push, run `42-deploy-platform.sh`, then sign in to `https://argocd.<your domain>` right away. After your password, Keycloak asks you to register a security key: use your phone or a hardware key. Then enroll your second key in the account console (**Two-factor authentication → Passkey → Set up Passkey**) and run `70-verify-identity.sh`. (Part 1's account page answers 401, because the first administrator was imported without the realm's default roles; part 2 grants them, so keys are enrolled after the deploy.)
+
+Then turn off Argo CD's built-in admin login, so Keycloak is the only way in: set `argocdLocalAdmin: false` in `platform/apps/values.yaml`, commit, push, and run `70-verify-identity.sh` again. If sign-in ever breaks, `bash scripts/do/argocd-ui.sh` still reaches Argo CD through a tunnel.
+
+**Cluster console.** Once Keycloak runs, let the cluster trust it, so you can sign in to `https://kube.<your domain>`:
+
+```bash
+nano ~/.polyclave/do.env                      # set PC_CLUSTER_SSO=on
+bash scripts/do/20-plan-cluster.sh            # READ-ONLY: shows one change, the sso block on the cluster
+bash scripts/do/21-apply-cluster.sh           # CHANGES the cluster: trusts Keycloak; token sign-in stays on
+bash scripts/do/70-verify-identity.sh         # READ-ONLY: "the cluster trusts Keycloak"
+```
+
+Then open `https://kube.<your domain>`, choose **Sign In**, and check that you see the nodes. Only members of `platform-admins` with a verified email see anything ([handbook, Cluster console](admin/README.md#cluster-console)). `kubectl` on the server is not affected.
+
+The Keycloak admin console is at `https://auth.<your domain>/admin/polyclave/console/`. Keycloak's own master realm is closed to the internet; for emergencies, `62-keycloak-breakglass.sh` reaches it from the server ([handbook, Break-glass](admin/README.md#break-glass)).
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:
@@ -149,6 +188,16 @@ The state bucket is kept, so you can build again later with step 6.
 | `the token cannot read the domain` (41) | The Domains token lacks the Domains scope, or the domain is not in DigitalOcean DNS. |
 | `your branch and GitHub differ` (42) | Push your commits (`git push`) so Argo CD deploys what you tested. |
 | Certificate not ready after 15 minutes (50) | `kubectl -n polyclave-gateway describe certificate wildcard-tls` and `kubectl -n cert-manager logs deploy/cert-manager`. Usually the Domains token or a typo in `PC_DOMAIN`. |
+| `encrypted secrets need the age key in the cluster` (42) | Run `60-setup-sops.sh` first. |
+| A component cannot find a secret (Phase 3) | `kubectl -n sops-secrets-operator logs deploy/sops-secrets-operator`. Usually the age key in the cluster does not match `.sops.yaml`. |
+| Keycloak log: `permission denied for schema public` | Run `63-grant-db-access.sh`, then `kubectl -n keycloak delete pod keycloak-0`. |
+| Keycloak log: `The '--optimized' flag was used for first ever server start` | The Keycloak resource needs `startOptimized: false` (already set in `platform/charts/identity`). |
+| `realm not applied` (70) | `kubectl -n keycloak logs job/realm-config`. The job runs after every sync; after a fix, refresh the platform in Argo CD to run it again. |
+| `429 Too Many Requests` on the sign-in page | The per-address limit; wait a minute. Limits are in `platform/charts/identity/values.yaml` (`rateLimits`). |
+| Every HTTPS address resets the connection | Run `bash scripts/do/71-check-gateway.sh` (READ-ONLY) and read the Envoy and load balancer sections. |
+| Headlamp shows nothing, or says you are not allowed | [Handbook, Cluster console](admin/README.md#cluster-console): verified email, `platform-admins`, and `PC_CLUSTER_SSO=on` applied with 20 and 21. |
+| Locked out of Keycloak | [Handbook, Break-glass](admin/README.md#break-glass). |
+| Keycloak not ready after 10 minutes (70) | `kubectl -n keycloak describe keycloak keycloak` and `kubectl -n keycloak logs keycloak-0`. Usually the database: check `keycloak-db`. |
 | `BucketAlreadyExists` during step 6 | Someone else has that bucket name. Change the suffix in `do.env`. |
 | `the saved plan is more than an hour old` | Run `20-plan-cluster.sh` again, read it, then apply. |
 | Anything else | Open an issue with the full output of `00-check-prereqs.sh` and the failing script. Remove any keys from it first. |

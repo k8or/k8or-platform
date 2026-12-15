@@ -1,0 +1,33 @@
+# Keycloak operator 26.8.2 from the vendored upstream manifests, with every image from our mirror.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - 26.8.2
+
+images:
+  - name: quay.io/keycloak/keycloak-operator
+    newName: ghcr.io/polyclave/mirror/keycloak/keycloak-operator
+
+patches:
+  # The operator starts Keycloak with the image named in these two variables.
+  # The test operations stop the build if upstream ever reorders them.
+  - target:
+      kind: Deployment
+      name: keycloak-operator
+    patch: |-
+      - op: test
+        path: /spec/template/spec/containers/0/env/1/name
+        value: kc.operator.keycloak.image
+      - op: replace
+        path: /spec/template/spec/containers/0/env/1/value
+        value: ghcr.io/polyclave/mirror/keycloak/keycloak:26.8.2
+      - op: test
+        path: /spec/template/spec/containers/0/env/2/name
+        value: RELATED_IMAGE_KEYCLOAK
+      - op: replace
+        path: /spec/template/spec/containers/0/env/2/value
+        value: ghcr.io/polyclave/mirror/keycloak/keycloak:26.8.2
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: IfNotPresent

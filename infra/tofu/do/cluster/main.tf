@@ -43,6 +43,19 @@ resource "digitalocean_kubernetes_cluster" "main" {
     tags = local.tags
   }
 
+  # Cluster sign-in through Keycloak (Phase 3: the cluster console at kube.<domain>).
+  # Off until Keycloak runs (PC_CLUSTER_SSO=on in do.env). Never "required": the admin
+  # server's kubectl and every script keep using DigitalOcean token sign-in.
+  dynamic "sso" {
+    for_each = var.cluster_sso ? [1] : []
+    content {
+      enabled    = true
+      required   = false
+      issuer_url = var.sso_issuer_url
+      client_id  = var.sso_client_id
+    }
+  }
+
   lifecycle {
     ignore_changes = [version, node_pool[0].node_count]
   }
