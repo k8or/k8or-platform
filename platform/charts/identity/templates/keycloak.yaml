@@ -49,3 +49,23 @@ spec:
       memory: 1Gi
     limits:
       memory: 2Gi
+  # The Polyclave sign-in theme (templates/theme.yaml), mounted where Keycloak looks for themes.
+  # The checksum restarts Keycloak when the theme changes, since Keycloak caches themes.
+  unsupported:
+    podTemplate:
+      metadata:
+        annotations:
+          checksum/theme: {{ include (print $.Template.BasePath "/theme.yaml") . | sha256sum | trunc 16 | quote }}
+      spec:
+        containers:
+          - volumeMounts:
+              - name: polyclave-theme
+                mountPath: /opt/keycloak/themes/polyclave/login
+                readOnly: true
+        volumes:
+          - name: polyclave-theme
+            configMap:
+              name: keycloak-theme
+              items:
+                - {key: theme.properties, path: theme.properties}
+                - {key: polyclave.css, path: resources/css/polyclave.css}

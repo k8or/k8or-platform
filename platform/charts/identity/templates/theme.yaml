@@ -1,0 +1,55 @@
+{{- /* Polyclave sign-in theme for Keycloak: the login pages only (the account and admin
+consoles keep Keycloak's own look). A child of Keycloak's built-in keycloak.v2 theme, so every
+sign-in screen (password, passkey, errors) keeps working; this only adds colors, type and the
+left-hand panel. Fonts and the logo come from the shared theme at app.<domain>/theme/
+(platform/charts/hello). Mounted into the Keycloak pod by templates/keycloak.yaml; the realm
+selects it (loginTheme in templates/realm-config.yaml). */}}
+{{- $app := printf "https://app.%s/theme" .Values.domain }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-theme
+  namespace: {{ .Release.Namespace }}
+data:
+  theme.properties: |
+    parent=keycloak.v2
+    import=common/keycloak
+    styles=css/styles.css css/polyclave.css
+    darkMode=false
+  polyclave.css: |
+    @font-face{font-family:"Geist";src:url("{{ $app }}/fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+    @font-face{font-family:"Geist Mono";src:url("{{ $app }}/fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+    :root{
+      --pf-v5-global--FontFamily--text:"Geist",system-ui,sans-serif;
+      --pf-v5-global--FontFamily--heading:"Geist",system-ui,sans-serif;
+      --pf-v5-global--primary-color--100:#1f6fdb;
+      --pf-v5-global--primary-color--200:#1858b0;
+      --pf-v5-global--link--Color:#1f6fdb;
+      --pf-v5-global--link--Color--hover:#1858b0;
+      --pf-v5-global--BorderRadius--sm:10px;
+    }
+    body,.pf-v5-c-login{background:#f6f7fc;color:#10131c;font-family:"Geist",system-ui,sans-serif}
+    /* two columns: Polyclave panel on the left, the sign-in card on the right */
+    .pf-v5-c-login{min-height:100vh;padding:0}
+    .pf-v5-c-login__container{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"brand main";width:100%;max-width:none;min-height:100vh;padding:0;margin:0;gap:0;align-items:stretch}
+    #kc-header{grid-area:brand;background:#0b0e16;color:#e8eaf3;margin:0;padding:56px 64px;display:flex;align-items:center}
+    #kc-header-wrapper{color:#e8eaf3;font-size:17px;line-height:1.6;text-align:left;text-transform:none;letter-spacing:0;padding:0;max-width:520px}
+    #kc-header-wrapper::before{content:"";display:block;width:40px;height:40px;margin-bottom:40px;background:url("{{ $app }}/logo.svg") no-repeat center/contain}
+    #kc-header-wrapper small{display:block;font:500 13px/1 "Geist Mono",monospace;color:#6aa8ff;margin-bottom:18px}
+    #kc-header-wrapper strong{display:block;font-size:clamp(30px,3.4vw,44px);font-weight:600;letter-spacing:-.02em;line-height:1.1;max-width:14ch;color:#e8eaf3}
+    #kc-header-wrapper p{margin:18px 0 32px;color:#9ba3b8;max-width:40ch}
+    #kc-header-wrapper a{color:#6aa8ff;font-size:14px}
+    #kc-header-wrapper a:hover{color:#9cc5ff}
+    .pf-v5-c-login__main{grid-area:main;align-self:center;justify-self:center;width:calc(100% - 96px);max-width:420px;margin:48px;background:#ffffff;border:1px solid #dde1ee;border-radius:16px;box-shadow:none}
+    .pf-v5-c-login__main-header,.pf-v5-c-login__main-body,.pf-v5-c-login__main-footer{padding-inline:36px}
+    .pf-v5-c-login__main-header{padding-top:36px}
+    #kc-page-title{font-size:24px;font-weight:600;letter-spacing:-.01em;color:#10131c}
+    .pf-v5-c-form-control{border-radius:10px}
+    .pf-v5-c-button.pf-m-primary{background:#1f6fdb;border-radius:10px;font-weight:600;min-height:46px}
+    .pf-v5-c-button.pf-m-primary:hover{background:#1858b0}
+    @media (max-width:900px){
+      .pf-v5-c-login__container{grid-template-columns:1fr;grid-template-areas:"brand" "main"}
+      #kc-header{padding:32px 24px}
+      #kc-header-wrapper::before{margin-bottom:24px}
+      .pf-v5-c-login__main{width:calc(100% - 32px);margin:24px 16px}
+    }

@@ -12,6 +12,12 @@ data:
   polyclave-realm.yaml: |
     realm: {{ .Values.realm }}
     displayName: Polyclave
+    # The left-hand panel of the sign-in pages (styled by templates/theme.yaml)
+    displayNameHtml: >-
+      <small>auth.{{ .Values.domain }}</small><strong>One sign-in for the whole platform</strong><p>The deployment
+      console, the cluster console and, soon, the research workspace all sign you in here.</p><a
+      href="https://app.{{ .Values.domain }}/">Not an administrator? See what runs here</a>
+    loginTheme: polyclave
     enabled: true
     sslRequired: external
     registrationAllowed: false

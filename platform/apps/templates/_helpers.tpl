@@ -104,6 +104,9 @@ spec:
     syncOptions:
       - CreateNamespace=true
       - SkipDryRunOnMissingResource=true
+      # server-side apply: no last-applied copy in an annotation (capped at 256 KB), which
+      # the site's fonts in a ConfigMap would come close to
+      - ServerSideApply=true
     retry:
       limit: 10
       backoff:

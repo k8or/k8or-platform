@@ -1,0 +1,26 @@
+/* Polyclave theme for the Argo CD sign-in page and top bar (Argo CD 3.6, ui.cssurl).
+   Loaded by Argo CD from https://app.<domain>/theme/argocd.css. Only colors, type and the
+   logo change: Argo CD's own page and its "Log in via Keycloak" button stay as they are. */
+@font-face{font-family:"Geist";src:url("fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url("fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+
+body,button,input,select,textarea{font-family:"Geist",system-ui,sans-serif}
+
+/* sign-in page: dark Polyclave panel on the left, light card on the right */
+.login{background:#f6f7fc}
+.login__content{background:#0b0e16;display:flex;flex-direction:column;justify-content:center;padding:56px 64px;text-align:left;margin:0;align-self:stretch}
+.login .argo__logo{background-image:url("logo.svg");background-position:left center;background-size:56px 56px;min-height:56px;height:56px;margin:0 0 32px}
+.login__text{position:static;top:auto;margin:0;color:#e8eaf3;font-size:44px;font-weight:600;letter-spacing:-.02em;line-height:1.1;max-width:16ch}
+.login__text::after{content:"Argo CD keeps the platform exactly as the repository describes it. Changes go through a pull request, never through this console.";display:block;clear:none;margin-top:18px;color:#9ba3b8;font-size:17px;font-weight:400;letter-spacing:0;line-height:1.6;max-width:44ch}
+.login__box{background:#f6f7fc;display:flex;flex-direction:column;justify-content:center;width:40%;min-width:360px;padding:48px}
+.login__box .width-control{max-width:320px}
+.login__logo img.logo-image{content:url("logo.svg");max-width:56px}
+.login__box h3,.login__box h4,.login__box h5{color:#10131c;font-weight:600}
+.argo-button.argo-button--base{background:#1f6fdb;border-radius:10px;font-weight:600;letter-spacing:0;text-transform:none}
+.argo-button.argo-button--base:hover{background:#1858b0}
+.login__footer,.login__footer a{color:#566074}
+.login__footer img{display:none}
+
+/* the banner (ui.bannercontent) in Polyclave colors */
+.ui-banner{background:#13294a!important;color:#e8f1fd!important;font-family:"Geist",system-ui,sans-serif}
+.ui-banner a{color:#6aa8ff!important}
