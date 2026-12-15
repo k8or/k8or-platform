@@ -128,6 +128,24 @@ admin_on="$(kubectl -n argocd get configmap argocd-cm -o jsonpath='{.data.admin\
 [ "$admin_on" = "false" ] && ok "Argo CD local admin login is off" \
   || warn "Argo CD local admin login is still on; turn it off once you have signed in through Keycloak (guide, Phase 3)"
 
+say "Public pages"
+APP="app.$PC_DOMAIN"
+curl -fsS --max-time 10 "https://$APP/" | grep -q 'About this platform' \
+  && ok "About page at https://$APP/" || fail "https://$APP/ does not serve the About page"
+cors="$(curl -sS -o /dev/null -D - --max-time 10 -H "Origin: https://auth.$PC_DOMAIN" "https://$APP/theme/fonts/Geist-Variable.woff2" | tr -d '\r' | awk -F': ' 'tolower($1)=="access-control-allow-origin"{print $2}')"
+[ "$cors" = "*" ] && ok "shared theme and fonts at https://$APP/theme/, readable by the other pages" \
+  || fail "https://$APP/theme/ fonts not shared (Access-Control-Allow-Origin: ${cors:-none})"
+curl -s --max-time 10 "https://$AUTH/no-such-page" | grep -q 'pc-404' \
+  && ok "closed and unknown paths on $AUTH show the Polyclave not-found page" \
+  || fail "https://$AUTH/no-such-page does not show the Polyclave not-found page"
+# the sign-in page itself, opened the way Argo CD opens it (the account page only reaches it
+# through JavaScript)
+curl -s --max-time 10 "https://$AUTH/realms/polyclave/protocol/openid-connect/auth?client_id=argocd&response_type=code&scope=openid&redirect_uri=https%3A%2F%2F$ARGO%2Fauth%2Fcallback" | grep -q 'polyclave.css' \
+  && ok "sign-in pages use the Polyclave theme" \
+  || fail "sign-in pages do not load the Polyclave theme (realm loginTheme, keycloak-theme ConfigMap)"
+case "$(kubectl -n argocd get configmap argocd-cm -o jsonpath='{.data.ui\.cssurl}')" in "https://$APP/theme/argocd.css"*) true ;; *) false ;; esac \
+  && ok "Argo CD uses the Polyclave theme and banner" || fail "Argo CD ui.cssurl not set"
+
 say "Cluster console"
 kube_up() { [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$KUBE/")" = "200" ]; }
 wait_for "waiting for https://$KUBE (DNS and route)" 300 kube_up \

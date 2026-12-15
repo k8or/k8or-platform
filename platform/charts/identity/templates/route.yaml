@@ -2,7 +2,7 @@
 #   /realms/, /resources/  sign-in, account console and page resources
 #   /admin/                the polyclave realm's admin console and its API (sign-in with a passkey)
 # The master realm (Keycloak's super-admin realm) is never reachable from the internet: its
-# paths match the more specific rules below and get a plain 404 from the Gateway. Emergency
+# paths, and every path not listed here, get the Polyclave "not found" page from the Gateway. Emergency
 # access to it is break-glass only (docs/admin/README.md).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -29,6 +29,9 @@ spec:
         - path:
             type: PathPrefix
             value: /admin/realms/master
+        - path:
+            type: PathPrefix
+            value: /
       filters:
         - type: ExtensionRef
           extensionRef:
@@ -56,8 +59,9 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   directResponse:
-    contentType: text/plain
+    contentType: text/html; charset=utf-8
     statusCode: 404
     body:
       type: Inline
-      inline: "Not found\n"
+      inline: |
+{{ include "identity.notFoundPage" . | indent 8 }}

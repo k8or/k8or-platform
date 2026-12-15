@@ -89,7 +89,7 @@ kubectl get nodes
 
 ## 7. Phase 2: GitOps and HTTPS
 
-At the end of Phase 2, Argo CD installs everything in the cluster from Git, and `https://app.<your domain>` serves a test page with a real certificate. You need:
+At the end of Phase 2, Argo CD installs everything in the cluster from Git, and `https://app.<your domain>` serves a page with a real certificate (from v0.2.3, the public About page: [`platform/charts/hello/`](../platform/charts/hello/README.md)). You need:
 
 - **Your domain in DigitalOcean DNS** (control panel → Networking → Domains). Existing records are never changed or deleted.
 - **A second DigitalOcean token with only the Domains scope** (read and write). It goes into the cluster, so it must not be your full-access token. Add it to `~/.polyclave/do.env` as `DO_DNS_TOKEN`, and set `PC_DOMAIN` to your domain.

@@ -1,7 +1,8 @@
 {{- /* Argo CD manages its own upgrades. No cascade finalizer and no pruning: removing
 this Application must never delete Argo CD itself. Release name matches the
 first install by scripts/do/40-install-argocd.sh. Values that depend on the domain
-(its address, and sign-in through Keycloak) are computed here. */}}
+(its address, sign-in through Keycloak, and the Polyclave theme and banner served from
+app.<domain>/theme/) are computed here. */}}
 {{- $d := .Values.domain }}
 {{- $vals := printf `global:
   domain: argocd.%s
@@ -14,8 +15,13 @@ configs:
       clientID: argocd
       clientSecret: $argocd-oidc:clientSecret
       requestedScopes: ["openid", "profile", "email"]
+    ui.cssurl: https://app.%s/theme/argocd.css?v=2
+    ui.bannercontent: "Polyclave deployment console. Sign-in is for administrators. About this platform:"
+    ui.bannerurl: https://app.%s/
+    ui.bannerpermanent: "true"
+    ui.bannerposition: top
 server:
   httproute:
     hostnames:
-      - argocd.%s` $d (toString .Values.argocdLocalAdmin) $d $d }}
+      - argocd.%s` $d (toString .Values.argocdLocalAdmin) $d $d $d $d }}
 {{- include "polyclave.chartApp" (dict "root" . "name" "argocd" "release" "argocd" "chart" .Values.charts.argocd "wave" "-1" "prune" false "cascade" false "valuesYaml" $vals) }}

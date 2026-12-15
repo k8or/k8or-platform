@@ -1,3 +1,7 @@
+{{- /* The public About page at app.<domain>, the shared theme under /theme/ (used by the
+"not found" pages, Keycloak and Argo CD), and the web server's settings. Text files are
+templates here; the fonts are binary files from files/theme/fonts/. */}}
+{{- $d := .Values.domain }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -7,13 +11,104 @@ data:
   index.html: |
     <!DOCTYPE html>
     <html lang="en">
-    <head><meta charset="utf-8"><title>Polyclave</title>
-    <style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem;color:#1b1f2a}
-    .stripe{height:6px;background:linear-gradient(90deg,#2F80ED,#6E56CF,#E5484D,#F5B700,#0FA3B1,#178A4A);border-radius:3px}</style></head>
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="polyclave-check" content="polyclave-phase-2-ok">
+    <title>About this platform · Polyclave</title>
+    <meta name="description" content="The live Polyclave platform: what runs at each public address and who can sign in.">
+    <link rel="icon" href="/theme/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/theme/polyclave.css">
+    </head>
     <body>
-    <div class="stripe"></div>
-    <h1>Polyclave platform</h1>
-    <p>Served from Kubernetes on {{ .Values.cloud | upper }}, through the Gateway, over HTTPS.</p>
-    <p id="phase">polyclave-phase-2-ok</p>
+    <header class="pc-top">
+      <div class="pc-wrap pc-nav">
+        <a class="pc-brand" href="https://{{ $d }}" target="_blank" rel="noopener noreferrer"><img src="/theme/logo.svg" alt="">Polyclave</a>
+        <nav class="pc-links" aria-label="Elsewhere">
+          <a href="https://{{ $d }}" target="_blank" rel="noopener noreferrer">{{ $d }}</a>
+          <a href="{{ .Values.sourceUrl }}" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+        </nav>
+      </div>
+      <div class="pc-wrap pc-hero">
+        <div class="pc-eyebrow">platform release {{ .Values.release }} · {{ index .Values.where .Values.cloud }}</div>
+        <h1>The live Polyclave platform</h1>
+        <p>You have reached the running system behind {{ $d }}. It is built and deployed entirely from a public repository, so every address below is real. Looking is welcome; signing in is for administrators.</p>
+      </div>
+    </header>
+    <main class="pc-wrap">
+      <section class="pc-section">
+        <h2>Public addresses</h2>
+        <p class="pc-lede">What each address is, and who can get past its sign-in.</p>
+        <div class="pc-table-box">
+          <table class="pc-table">
+            <thead><tr><th>Address</th><th>What it is</th><th>Who can sign in</th></tr></thead>
+            <tbody>
+              <tr><td>app.{{ $d }}</td><td>This page: what runs here and why</td><td><span class="pc-pill pc-open">Open to everyone</span></td></tr>
+              <tr><td><a href="https://auth.{{ $d }}/realms/polyclave/account" target="_blank" rel="noopener noreferrer">auth.{{ $d }}</a></td><td>Sign-in for every console (Keycloak)</td><td>Platform users; administrators with a passkey</td></tr>
+              <tr><td><a href="https://argocd.{{ $d }}" target="_blank" rel="noopener noreferrer">argocd.{{ $d }}</a></td><td>Deployment console: everything installed from Git (Argo CD)</td><td>Administrators</td></tr>
+              <tr><td><a href="https://kube.{{ $d }}" target="_blank" rel="noopener noreferrer">kube.{{ $d }}</a></td><td>Cluster console: nodes, workloads, logs (Headlamp)</td><td>Administrators, each acting as themselves</td></tr>
+              <tr class="pc-soon"><td>models.{{ $d }}</td><td>Model gateway: one door to every model</td><td><span class="pc-pill">Coming in Phase 4</span></td></tr>
+              <tr class="pc-soon"><td>chat.{{ $d }}</td><td>Research workspace where models deliberate</td><td><span class="pc-pill">Coming in Phase 5</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section class="pc-section">
+        <h2>How it is protected</h2>
+        <p class="pc-lede">Public addresses, closed doors. Every rule below is in the repository and checked by a test on each release.</p>
+        <div class="pc-cards">
+          <div class="pc-card"><h3>Passkeys for administrators</h3><p>A password alone opens nothing. Passkeys cannot be phished.</p></div>
+          <div class="pc-card"><h3>Sign-in rate limits</h3><p>Per visitor, before a request reaches sign-in. Lockout after repeated failures.</p></div>
+          <div class="pc-card"><h3>Nothing changed by hand</h3><p>Every component comes from Git and our own pinned mirror, and is put back if altered.</p></div>
+          <div class="pc-card"><h3>Secrets stay encrypted</h3><p>Stored in Git only in encrypted form, unlocked inside the cluster.</p></div>
+        </div>
+      </section>
+      <footer class="pc-foot">
+        <span>Polyclave · built by Raj Mars Marni</span>
+        <span class="pc-mono">Kubernetes · Argo CD · Keycloak · Envoy Gateway</span>
+      </footer>
+    </main>
     </body>
     </html>
+  404.html: |
+{{ include "hello.notFoundPage" . | indent 4 }}
+  polyclave.css: |
+{{ .Files.Get "files/theme/polyclave.css" | indent 4 }}
+  argocd.css: |
+{{ .Files.Get "files/theme/argocd.css" | indent 4 }}
+  logo.svg: |
+{{ .Files.Get "files/theme/logo.svg" | indent 4 }}
+  OFL.txt: |
+{{ .Files.Get "files/theme/fonts/OFL.txt" | indent 4 }}
+  nginx.conf: |
+    # Static files only. /theme/ is shared with other hosts (Keycloak, Argo CD), so it allows
+    # cross-origin reads; everything is public and read-only.
+    server {
+      listen 8080;
+      server_name _;
+      root /usr/share/nginx/html;
+      server_tokens off;
+      add_header X-Content-Type-Options nosniff always;
+      add_header Referrer-Policy strict-origin-when-cross-origin always;
+      location / {
+        try_files $uri $uri/ =404;
+      }
+      location /theme/ {
+        add_header Access-Control-Allow-Origin "*" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Cache-Control "public, max-age=300" always;
+        types {
+          text/css css;
+          image/svg+xml svg;
+          font/woff2 woff2;
+          text/plain txt;
+        }
+      }
+      error_page 404 /404.html;
+      location = /404.html {
+        internal;
+      }
+    }
+binaryData:
+  Geist-Variable.woff2: {{ .Files.Get "files/theme/fonts/Geist-Variable.woff2" | b64enc }}
+  GeistMono-Variable.woff2: {{ .Files.Get "files/theme/fonts/GeistMono-Variable.woff2" | b64enc }}
