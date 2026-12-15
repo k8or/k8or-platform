@@ -141,7 +141,7 @@ curl -s --max-time 10 "https://$AUTH/no-such-page" | grep -q 'pc-404' \
 curl -s --max-time 10 "https://$AUTH/realms/polyclave/account" -L | grep -q 'polyclave.css' \
   && ok "sign-in pages use the Polyclave theme" \
   || fail "sign-in pages do not load the Polyclave theme (realm loginTheme, keycloak-theme ConfigMap)"
-[ "$(kubectl -n argocd get configmap argocd-cm -o jsonpath='{.data.ui\.cssurl}')" = "https://$APP/theme/argocd.css" ] \
+case "$(kubectl -n argocd get configmap argocd-cm -o jsonpath='{.data.ui\.cssurl}')" in "https://$APP/theme/argocd.css"*) true ;; *) false ;; esac \
   && ok "Argo CD uses the Polyclave theme and banner" || fail "Argo CD ui.cssurl not set"
 
 say "Cluster console"

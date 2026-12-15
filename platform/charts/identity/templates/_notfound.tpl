@@ -14,15 +14,15 @@ Takes the chart's context; links use .Values.domain. */}}
 </head>
 <body>
 <div class="pc-404">
-  <a class="pc-brand" href="https://app.{{ .Values.domain }}/"><img src="https://app.{{ .Values.domain }}/theme/logo.svg" alt="">Polyclave</a>
+  <a class="pc-brand" href="https://app.{{ .Values.domain }}/" target="_blank" rel="noopener noreferrer"><img src="https://app.{{ .Values.domain }}/theme/logo.svg" alt="">Polyclave</a>
   <div>
     <div class="pc-code">404 · not found</div>
     <h1>There is nothing for you at this address</h1>
     <p>Some parts of the platform are closed to the internet on purpose. The public addresses, and what each one is for, are listed on the About page.</p>
   </div>
   <nav aria-label="Where to go">
-    <a href="https://app.{{ .Values.domain }}/">About this platform</a>
-    <a href="https://{{ .Values.domain }}">{{ .Values.domain }}</a>
+    <a href="https://app.{{ .Values.domain }}/" target="_blank" rel="noopener noreferrer">About this platform</a>
+    <a href="https://{{ .Values.domain }}" target="_blank" rel="noopener noreferrer">{{ .Values.domain }}</a>
   </nav>
 </div>
 </body>

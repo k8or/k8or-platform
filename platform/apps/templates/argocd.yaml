@@ -15,7 +15,7 @@ configs:
       clientID: argocd
       clientSecret: $argocd-oidc:clientSecret
       requestedScopes: ["openid", "profile", "email"]
-    ui.cssurl: https://app.%s/theme/argocd.css
+    ui.cssurl: https://app.%s/theme/argocd.css?v=2
     ui.bannercontent: "Polyclave deployment console. Sign-in is for administrators. About this platform:"
     ui.bannerurl: https://app.%s/
     ui.bannerpermanent: "true"

@@ -16,7 +16,7 @@ data:
     displayNameHtml: >-
       <small>auth.{{ .Values.domain }}</small><strong>One sign-in for the whole platform</strong><p>The deployment
       console, the cluster console and, soon, the research workspace all sign you in here.</p><a
-      href="https://app.{{ .Values.domain }}/">Not an administrator? See what runs here</a>
+      href="https://app.{{ .Values.domain }}/" target="_blank" rel="noopener noreferrer">Not an administrator? See what runs here</a>
     loginTheme: polyclave
     enabled: true
     sslRequired: external

@@ -23,10 +23,10 @@ data:
     <body>
     <header class="pc-top">
       <div class="pc-wrap pc-nav">
-        <a class="pc-brand" href="https://{{ $d }}"><img src="/theme/logo.svg" alt="">Polyclave</a>
+        <a class="pc-brand" href="https://{{ $d }}" target="_blank" rel="noopener noreferrer"><img src="/theme/logo.svg" alt="">Polyclave</a>
         <nav class="pc-links" aria-label="Elsewhere">
-          <a href="https://{{ $d }}">{{ $d }}</a>
-          <a href="{{ .Values.sourceUrl }}">Source on GitHub</a>
+          <a href="https://{{ $d }}" target="_blank" rel="noopener noreferrer">{{ $d }}</a>
+          <a href="{{ .Values.sourceUrl }}" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
         </nav>
       </div>
       <div class="pc-wrap pc-hero">
@@ -44,9 +44,9 @@ data:
             <thead><tr><th>Address</th><th>What it is</th><th>Who can sign in</th></tr></thead>
             <tbody>
               <tr><td>app.{{ $d }}</td><td>This page: what runs here and why</td><td><span class="pc-pill pc-open">Open to everyone</span></td></tr>
-              <tr><td><a href="https://auth.{{ $d }}/realms/polyclave/account">auth.{{ $d }}</a></td><td>Sign-in for every console (Keycloak)</td><td>Platform users; administrators with a passkey</td></tr>
-              <tr><td><a href="https://argocd.{{ $d }}">argocd.{{ $d }}</a></td><td>Deployment console: everything installed from Git (Argo CD)</td><td>Administrators</td></tr>
-              <tr><td><a href="https://kube.{{ $d }}">kube.{{ $d }}</a></td><td>Cluster console: nodes, workloads, logs (Headlamp)</td><td>Administrators, each acting as themselves</td></tr>
+              <tr><td><a href="https://auth.{{ $d }}/realms/polyclave/account" target="_blank" rel="noopener noreferrer">auth.{{ $d }}</a></td><td>Sign-in for every console (Keycloak)</td><td>Platform users; administrators with a passkey</td></tr>
+              <tr><td><a href="https://argocd.{{ $d }}" target="_blank" rel="noopener noreferrer">argocd.{{ $d }}</a></td><td>Deployment console: everything installed from Git (Argo CD)</td><td>Administrators</td></tr>
+              <tr><td><a href="https://kube.{{ $d }}" target="_blank" rel="noopener noreferrer">kube.{{ $d }}</a></td><td>Cluster console: nodes, workloads, logs (Headlamp)</td><td>Administrators, each acting as themselves</td></tr>
               <tr class="pc-soon"><td>models.{{ $d }}</td><td>Model gateway: one door to every model</td><td><span class="pc-pill">Coming in Phase 4</span></td></tr>
               <tr class="pc-soon"><td>chat.{{ $d }}</td><td>Research workspace where models deliberate</td><td><span class="pc-pill">Coming in Phase 5</span></td></tr>
             </tbody>
@@ -96,7 +96,7 @@ data:
       location /theme/ {
         add_header Access-Control-Allow-Origin "*" always;
         add_header X-Content-Type-Options nosniff always;
-        add_header Cache-Control "public, max-age=3600" always;
+        add_header Cache-Control "public, max-age=300" always;
         types {
           text/css css;
           image/svg+xml svg;
