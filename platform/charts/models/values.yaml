@@ -32,18 +32,18 @@ models:
     provider: digitalocean
     id: anthropic-claude-opus-5.5
     usdPerMillion: {input: 4.00, output: 20.00}
-  - name: gpt-6.2-sol
+  - name: gpt-6.1-sol
     seat: 2
     provider: digitalocean
-    id: openai-gpt-6.2-sol
+    id: openai-gpt-6.1-sol                     # GPT-6.2 Sol is not offered to this account
     usdPerMillion: {input: 2.00, output: 10.00}
-  - name: gemini-4-argon
+  - name: gemini-4-carbon
     seat: 3
     provider: google
-    id: gemini-4-argon
-    # VERIFY: Google's pricing page did not list this model when Phase 4 was written. These
-    # are deliberately high estimates, so the budget errs on the safe side; replace them with
-    # the published price.
+    id: gemini-4-carbon
+    # Gemini 4 Argon is closed to new API users; Google points them to Gemini 4 Carbon.
+    # VERIFY the price: these are deliberately high estimates, so the budget errs on the
+    # safe side; replace them with the price Google publishes for this model.
     usdPerMillion: {input: 5.00, output: 30.00}
   - name: kimi-k3.1-pro
     seat: 4
@@ -66,10 +66,12 @@ models:
     id: qwen3.8-max
     usdPerMillion: {input: 2.00, output: 6.00}
   - name: clerk
-    seat: clerk                                  # cheap model for summaries and formatting
+    seat: clerk                                  # summaries and formatting, not a council seat
     provider: digitalocean
-    id: deepseek-v4-flash-0731
-    usdPerMillion: {input: 0.14, output: 0.28}
+    # The same model as seat 5 for now: DeepSeek V4 Flash (input $0.14, output $0.28) is cheaper
+    # but needs a model access key that includes it.
+    id: deepseek-v4-pro-0813
+    usdPerMillion: {input: 1.32, output: 3.96}
 
 resources:
   requests:

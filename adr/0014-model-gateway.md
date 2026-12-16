@@ -8,7 +8,7 @@ Polyclave's purpose is a council of models from different makers answering the s
 ## Decision
 - **LiteLLM is the single gateway** to every model, run in the cluster from our mirror, pinned (1.113.4). Apps call it with their own keys and monthly budgets; the provider keys stay in its encrypted secret.
 - **Two providers.** DigitalOcean serverless inference supplies Anthropic, OpenAI and the Chinese models (Kimi, DeepSeek, GLM, Qwen), on DigitalOcean's own infrastructure, under one key and one bill. Google's Gemini API supplies Gemini, which DigitalOcean does not offer, on a paid-tier project so prompts are not used to improve Google's products.
-- **Seven seats and a clerk:** Claude Opus 5.5, GPT-6.2 Sol, Gemini 4 Argon, Kimi K3.1 Pro, DeepSeek V4 Pro, GLM-5.3, Qwen3.8-Max, and DeepSeek V4 Flash for routine summaries. Seats, model IDs and prices are values in Git.
+- **Seven seats and a clerk:** Claude Opus 5.5, GPT-6.1 Sol, Gemini 4 Carbon (Google closed Gemini 4 Argon to new API users), Kimi K3.1 Pro, DeepSeek V4 Pro, GLM-5.3, Qwen3.8-Max, and a clerk for routine summaries (DeepSeek V4 Pro for now; DeepSeek V4 Flash, cheaper, once the access key includes it). Seats, model IDs and prices are values in Git.
 - **Internal only.** No public route; administrators use `80-gateway.sh` through `kubectl`.
 - **A platform-wide monthly budget** ($100 to start) on top of the per-app budgets, counted from the prices in Git.
 - **No prompt text stored.** Spend is recorded per key and model; questions and answers are not.
