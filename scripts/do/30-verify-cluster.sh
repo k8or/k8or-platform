@@ -47,6 +47,8 @@ bad_pods="$(kubectl get pods -n kube-system --no-headers | awk '$3!="Running" &&
 
 pg="$(doctl databases list --format Name,Status --no-header | awk -v n="$PG_NAME" '$1==n{print $2}')"
 [ "$pg" = "online" ] && ok "PostgreSQL $PG_NAME is online" || fail "PostgreSQL $PG_NAME status: ${pg:-not found}"
+mongo="$(doctl databases list --format Name,Status --no-header | awk -v n="$MONGO_NAME" '$1==n{print $2}')"
+[ "$mongo" = "online" ] && ok "MongoDB $MONGO_NAME is online" || fail "MongoDB $MONGO_NAME status: ${mongo:-not found}"
 
 echo
 if [ "$FAILED" -eq 0 ]; then

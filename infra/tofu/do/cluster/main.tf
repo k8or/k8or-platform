@@ -102,6 +102,44 @@ resource "digitalocean_database_user" "app" {
   }
 }
 
+# ------------------------------------------------------------------ MongoDB (the workspace, LibreChat)
+# LibreChat keeps users, conversations and settings in MongoDB. Managed like PostgreSQL:
+# private network only, daily backups by DigitalOcean, reachable only from the cluster.
+resource "digitalocean_database_cluster" "mongo" {
+  name                 = "${var.name}-mongo"
+  engine               = "mongodb"
+  version              = var.mongo_version
+  size                 = var.mongo_size
+  region               = var.region
+  node_count           = 1
+  private_network_uuid = digitalocean_vpc.main.id
+  tags                 = local.tags
+}
+
+# only the cluster may connect
+resource "digitalocean_database_firewall" "mongo" {
+  cluster_id = digitalocean_database_cluster.mongo.id
+
+  rule {
+    type  = "k8s"
+    value = digitalocean_kubernetes_cluster.main.id
+  }
+}
+
+# LibreChat's own login; the cluster's doadmin login is never given to an app.
+# MongoDB creates the LibreChat database on first write.
+resource "digitalocean_database_user" "librechat" {
+  cluster_id = digitalocean_database_cluster.mongo.id
+  name       = "librechat"
+
+  lifecycle {
+    ignore_changes = [settings]
+  }
+}
+
+# TLS is required. DigitalOcean publishes no private certificate authority for MongoDB clusters
+# (the API answers 404), so clients verify the server against the public authorities.
+
 # ------------------------------------------------------------------ object storage (Velero backups)
 resource "digitalocean_spaces_bucket" "backups" {
   name   = var.backups_bucket
@@ -122,6 +160,7 @@ resource "digitalocean_project" "polyclave" {
   resources = [
     digitalocean_kubernetes_cluster.main.urn,
     digitalocean_database_cluster.postgres.urn,
+    digitalocean_database_cluster.mongo.urn,
     digitalocean_spaces_bucket.backups.urn,
   ]
 }

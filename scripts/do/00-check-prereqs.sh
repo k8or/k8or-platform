@@ -22,7 +22,7 @@ say "Settings file"
 load_env
 ok "$ENV_FILE loaded"
 ok "region $PC_REGION, state bucket $PC_STATE_BUCKET, backups bucket $PC_BACKUPS_BUCKET"
-ok "cluster $CLUSTER_NAME: $PC_NODE_MIN to $PC_NODE_MAX nodes of $PC_NODE_SIZE, VPC $PC_VPC_RANGE; PostgreSQL $PG_NAME ($PC_POSTGRES_SIZE)"
+ok "cluster $CLUSTER_NAME: $PC_NODE_MIN to $PC_NODE_MAX nodes of $PC_NODE_SIZE, VPC $PC_VPC_RANGE; PostgreSQL $PG_NAME ($PC_POSTGRES_SIZE); MongoDB $MONGO_NAME ($PC_MONGO_SIZE)"
 case "$PC_STATE_BUCKET$PC_BACKUPS_BUCKET" in *CHANGE-ME*) fail "replace CHANGE-ME in the bucket names" ;; esac
 # shellcheck disable=SC2154  # set by load_env from do.env
 [ "${#TF_VAR_state_passphrase}" -ge 16 ] && ok "state passphrase is ${#TF_VAR_state_passphrase} characters" || fail "state passphrase is shorter than 16 characters"

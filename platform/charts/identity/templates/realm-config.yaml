@@ -14,9 +14,9 @@ data:
     displayName: Polyclave
     # The left-hand panel of the sign-in pages (styled by templates/theme.yaml)
     displayNameHtml: >-
-      <small>auth.{{ .Values.domain }}</small><strong>One sign-in for the whole platform</strong><p>The deployment
-      console, the cluster console and, soon, the research workspace all sign you in here.</p><a
-      href="https://app.{{ .Values.domain }}/" target="_blank" rel="noopener noreferrer">Not an administrator? See what runs here</a>
+      <small>auth.{{ .Values.domain }}</small><strong>One sign-in for the whole platform</strong><p>The research
+      workspace, the deployment console and the cluster console all sign you in here.</p><a
+      href="https://app.{{ .Values.domain }}/" target="_blank" rel="noopener noreferrer">See what runs here</a>
     loginTheme: polyclave
     enabled: true
     sslRequired: external
@@ -73,14 +73,22 @@ data:
       realm:
         - name: platform-admin
           description: Full administration of the Polyclave platform. Requires a passkey or security key to sign in.
+        - name: workspace-user
+          description: May use the research workspace at chat.<domain> (LibreChat). Without it the workspace refuses the sign-in.
 
     groups:
       - name: platform-admins
         realmRoles:
           - platform-admin
+          - workspace-user
         clientRoles:
           realm-management:
             - realm-admin
+
+      # People who use the research workspace and nothing else (docs/admin/README.md, Workspace)
+      - name: workspace-users
+        realmRoles:
+          - workspace-user
 
     users:
       - username: {{ .Values.admin.username }}
@@ -163,6 +171,30 @@ data:
               id.token.claim: "true"
               access.token.claim: "true"
               userinfo.token.claim: "true"
+
+      # The research workspace (LibreChat) at chat.<domain>. Confidential client with PKCE; the
+      # secret is in keycloak-realm and, for LibreChat, in librechat-credentials-env. Realm roles
+      # reach LibreChat in the access token (realm_access.roles): workspace-user lets a person in,
+      # platform-admin makes them a LibreChat administrator.
+      - clientId: librechat
+        name: Research workspace
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        clientAuthenticatorType: client-secret
+        secret: "$(env:LIBRECHAT_CLIENT_SECRET)"
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        implicitFlowEnabled: false
+        serviceAccountsEnabled: false
+        rootUrl: {{ printf "https://chat.%s" .Values.domain }}
+        redirectUris:
+          - {{ printf "https://chat.%s/oauth/openid/callback" .Values.domain }}
+        webOrigins:
+          - {{ printf "https://chat.%s" .Values.domain }}
+        attributes:
+          pkce.code.challenge.method: S256
+          post.logout.redirect.uris: {{ printf "https://chat.%s/*" .Values.domain }}
 
     # Sign-in: password, then a passkey or security key for platform admins,
     # or an authenticator code for other users who have set one up.
@@ -302,6 +334,11 @@ spec:
                 secretKeyRef:
                   name: keycloak-realm
                   key: argocd-client-secret
+            - name: LIBRECHAT_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-realm
+                  key: librechat-client-secret
             - name: ADMIN_FIRST_PASSWORD
               valueFrom:
                 secretKeyRef:

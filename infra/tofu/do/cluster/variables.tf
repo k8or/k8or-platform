@@ -65,6 +65,16 @@ variable "postgres_size" {
   type        = string
 }
 
+variable "mongo_version" {
+  description = "MongoDB major version, from DO_MONGODB_VERSION in versions.lock."
+  type        = string
+}
+
+variable "mongo_size" {
+  description = "Size slug for the managed MongoDB cluster."
+  type        = string
+}
+
 variable "backups_bucket" {
   description = "Globally unique Spaces bucket name for Velero backups."
   type        = string

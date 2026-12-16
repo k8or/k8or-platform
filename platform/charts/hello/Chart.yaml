@@ -2,4 +2,4 @@ apiVersion: v2
 name: polyclave-hello
 description: The public About page at app.<domain>, and the Polyclave theme (fonts, logo, stylesheets) shared by every public page.
 type: application
-version: 0.3.1
+version: 0.3.2

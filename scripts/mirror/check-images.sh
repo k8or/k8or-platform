@@ -27,13 +27,14 @@ while read -r key chart version _upstream; do
   args=(-f "$VALUES/$app.yaml")
   [ -f "$VALUES/$CLOUD/$app.yaml" ] && args+=(-f "$VALUES/$CLOUD/$app.yaml")
   [ "$app" = "external-dns" ] && args+=(--set "domainFilters[0]=example.com")
-  if anon helm template "$app" "oci://$CHART_REPO/$chart" --version "$version" "${args[@]}" > "$WORK/$app.yaml" 2>"$WORK/$app.err"; then
+  # --skip-tests: Argo CD never runs Helm test hooks, so their images are not ours to mirror
+  if anon helm template "$app" "oci://$CHART_REPO/$chart" --version "$version" "${args[@]}" --skip-tests > "$WORK/$app.yaml" 2>"$WORK/$app.err"; then
     ok "$chart $version"
   else
     fail "$chart $version did not render: $(tail -1 "$WORK/$app.err")"
   fi
 done < <(charts)
-for local_chart in gateway hello identity models ratelimit; do
+for local_chart in gateway hello identity models ratelimit workspace; do
   helm template "$local_chart" "$REPO_DIR/platform/charts/$local_chart" --set cloud="$CLOUD" > "$WORK/$local_chart.yaml" \
     && ok "platform/charts/$local_chart" || fail "platform/charts/$local_chart did not render"
 done

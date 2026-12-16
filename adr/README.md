@@ -16,3 +16,4 @@ Each significant decision, with its context, the choice made and its consequence
 - [0012 Administrator access over the internet](0012-admin-access-over-the-internet.md)
 - [0013 Cluster console and cluster sign-in through Keycloak](0013-cluster-console-and-cluster-sign-in.md)
 - [0014 Model gateway with hosted models](0014-model-gateway.md)
+- [0015 The research workspace](0015-workspace.md)

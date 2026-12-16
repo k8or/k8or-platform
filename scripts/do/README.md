@@ -12,7 +12,7 @@ Every script says on its first line whether it is **READ-ONLY** or **CHANGES** s
 | `10-create-state-bucket.sh` | CHANGES | Creates the private Spaces bucket that holds the OpenTofu state. Once. |
 | `20-plan-cluster.sh` | READ-ONLY | Shows what would be created or changed, and saves that plan |
 | `21-apply-cluster.sh` | CHANGES, COSTS MONEY | Carries out the saved plan, nothing else. About 10 minutes for a new cluster |
-| `30-verify-cluster.sh` | READ-ONLY | Phase 1 exit test: nodes Ready, Kubernetes version, system pods, PostgreSQL online. Writes `~/.polyclave/kubeconfig-do` |
+| `30-verify-cluster.sh` | READ-ONLY | Phase 1 exit test: nodes Ready, Kubernetes version, system pods, PostgreSQL and MongoDB online. Writes `~/.polyclave/kubeconfig-do` |
 | `use-cluster.sh` | READ-ONLY | `source` it to point kubectl in your shell at the cluster |
 | `40-install-argocd.sh` | CHANGES the cluster | Phase 2: installs Argo CD once, from our chart mirror |
 | `41-create-dns-secret.sh` | CHANGES the cluster | Phase 2 only: puts the Domains-only token into the cluster (Phase 3 replaces it with an encrypted file) |
@@ -22,10 +22,13 @@ Every script says on its first line whether it is **READ-ONLY** or **CHANGES** s
 | `61-write-secrets.sh` | CHANGES repo files | Phase 3: writes the encrypted secrets in `platform/secrets/do/` (never prints a value) |
 | `62-keycloak-breakglass.sh` | not logged; `rotate` CHANGES Keycloak and a secret file | Phase 3: emergency shell in the Keycloak pod (recorded), password rotation after every use, and `first-password` (READ-ONLY) for a new install. See [docs/admin](../../docs/admin/README.md) |
 | `63-grant-db-access.sh` | CHANGES the database | Phase 3: lets the keycloak and litellm users create their tables (PostgreSQL 15+ needs explicit rights on schema public) |
+| `64-check-mongo-tls.sh` | READ-ONLY (one short-lived pod) | Phase 5, before deploying the workspace: the managed MongoDB's TLS certificate is trusted, checked from inside the cluster |
 | `70-verify-identity.sh` | READ-ONLY | Phase 3 exit test: secrets, Keycloak, sign-in controls, Argo CD and the cluster console |
 | `71-check-gateway.sh` | READ-ONLY | When a public address fails: the load balancer and Envoy sides, answers from this server, and recent Envoy logs |
 | `80-gateway.sh` | READ-ONLY, except `ask` (a few cents), `key` and `revoke` (CHANGE the gateway) | Phase 4: the model gateway's status, spend, app keys, and a question to one model |
 | `81-verify-gateway.sh` | READ-ONLY (costs well under one cent) | Phase 4 exit test: every seat answers through the gateway, budget set, no public route, no prompt text stored |
+| `82-workspace-key.sh` | CHANGES the gateway | Phase 5: registers the workspace's own gateway key (from its encrypted secret, never shown), its models and monthly limit. Safe to re-run |
+| `83-verify-workspace.sh` | READ-ONLY (costs a fraction of a cent) | Phase 5 exit test: workspace at `chat.<domain>`, Keycloak-only sign-in, private MongoDB over verified TLS, its own gateway key, a person signed in and a conversation saved |
 | `argocd-ui.sh` | READ-ONLY | Opens the private Argo CD page through a tunnel and prints the admin password |
 | `90-destroy-cluster.sh` | CHANGES, DELETES DATA | Deletes the cluster, database and VPC to stop charges. Asks you to type the cluster name |
 
