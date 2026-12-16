@@ -6,7 +6,7 @@
 #   do-dns-token          DO_DNS_TOKEN from do.env, for external-dns and cert-manager
 #   keycloak-db           PostgreSQL host, user and password for Keycloak (read from OpenTofu)
 #   keycloak-bootstrap-admin  Keycloak's own admin login (generated once)
-#   keycloak-realm        the Argo CD and workspace client secrets and your first sign-in
+#   keycloak-realm        the Argo CD, workspace and council front end client secrets and your first sign-in
 #                         password (generated once)
 #   argocd-oidc           the same client secret, for Argo CD
 #   litellm-env           the model gateway (Phase 4): its master and salt keys (generated once),
@@ -15,6 +15,8 @@
 #   librechat-credentials-env  the workspace (Phase 5): LibreChat's own keys and its gateway key
 #                         (generated once), the workspace client secret, and its MongoDB login
 #                         (from OpenTofu; skipped until the MongoDB cluster exists)
+#   council-web-env       the council front end (Phase 6.1): its Keycloak client secret, the key that
+#                         signs its session cookie, and the council key (all generated once)
 #   council-env           the council service (Phase 5): the key the workspace presents to it, its
 #                         own gateway key (both generated once; the workspace gets the first one
 #                         too) and its database login (from OpenTofu; skipped until it exists)
@@ -128,6 +130,7 @@ kc_path = f"{out_dir}/keycloak.sops.yaml"
 kc_old = existing(kc_path)
 argocd_secret = keep(kc_old, "keycloak-realm", "argocd-client-secret", gen(40))
 librechat_secret = keep(kc_old, "keycloak-realm", "librechat-client-secret", gen(40))
+council_web_secret = keep(kc_old, "keycloak-realm", "council-web-client-secret", gen(40))
 write("keycloak.sops.yaml", sops_secret("keycloak", "keycloak", [
     {"name": "keycloak-db", "stringData": {
         "host": tofu["postgres_private_host"]["value"],
@@ -139,6 +142,7 @@ write("keycloak.sops.yaml", sops_secret("keycloak", "keycloak", [
     {"name": "keycloak-realm", "stringData": {
         "argocd-client-secret": argocd_secret,
         "librechat-client-secret": librechat_secret,
+        "council-web-client-secret": council_web_secret,
         "admin-first-password": keep(kc_old, "keycloak-realm", "admin-first-password", gen(20))}},
 ]))
 
@@ -170,6 +174,14 @@ co_old = existing(co_path)
 council_api_key = keep(co_old, "council-env", "COUNCIL_API_KEY",
                        keep(existing(f"{out_dir}/librechat.sops.yaml"), "librechat-credentials-env",
                             "COUNCIL_API_KEY", "sk-" + gen(40)))
+cw_old = existing(f"{out_dir}/council-web.sops.yaml")
+write("council-web.sops.yaml", sops_secret("council-web", "council-web", [
+    {"name": "council-web-env", "stringData": {
+        "OIDC_CLIENT_SECRET": council_web_secret,
+        # signs the session cookie: rotating it signs everyone out of the council front end
+        "SESSION_SECRET": keep(cw_old, "council-web-env", "SESSION_SECRET", secrets.token_hex(32)),
+        "COUNCIL_API_KEY": council_api_key}}]))
+
 if "council" in tofu["postgres_passwords"]["value"]:
     from urllib.parse import quote
     write("council.sops.yaml", sops_secret("council", "council", [

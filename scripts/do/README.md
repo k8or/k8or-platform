@@ -30,6 +30,7 @@ Every script says on its first line whether it is **READ-ONLY** or **CHANGES** s
 | `82-gateway-keys.sh` | CHANGES the gateway | Phase 5: registers each app's own gateway key (the workspace and the council service; `appKeys` in `platform/charts/models/values.yaml`) from its encrypted secret, never shown, with its models and monthly limit. Safe to re-run |
 | `83-verify-workspace.sh` | READ-ONLY (costs a fraction of a cent) | Phase 5 exit test: workspace at `chat.<domain>`, Keycloak-only sign-in, private MongoDB over verified TLS, its own gateway key, a person signed in and a conversation saved |
 | `84-verify-council.sh` | READ-ONLY (one test run, about 10 to 20 cents) | Phase 5 exit test for the council: own image, internal only, keys enforced, a full council run (every seat and the clerk) stored as a decision record, and a run from the workspace |
+| `86-verify-council-web.sh` | READ-ONLY | Phase 6.1 exit test: the council front end at `council.<domain>`: own image, Keycloak sign-in with PKCE, nothing without a session, strict browser security headers, the council's API not exposed, and a full run convened from it |
 | `85-council-runs.sh [N]` | READ-ONLY | The council's recent runs: when, status, seats answered, cost and time; never a brief or an answer |
 | `argocd-ui.sh` | READ-ONLY | Opens the private Argo CD page through a tunnel and prints the admin password |
 | `90-destroy-cluster.sh` | CHANGES, DELETES DATA | Deletes the cluster, database and VPC to stop charges. Asks you to type the cluster name |

@@ -34,7 +34,7 @@ while read -r key chart version _upstream; do
     fail "$chart $version did not render: $(tail -1 "$WORK/$app.err")"
   fi
 done < <(charts)
-for local_chart in council gateway hello identity models ratelimit workspace; do
+for local_chart in council council-web gateway hello identity models ratelimit workspace; do
   helm template "$local_chart" "$REPO_DIR/platform/charts/$local_chart" --set cloud="$CLOUD" > "$WORK/$local_chart.yaml" \
     && ok "platform/charts/$local_chart" || fail "platform/charts/$local_chart did not render"
 done

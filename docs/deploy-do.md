@@ -237,6 +237,27 @@ bash scripts/do/84-verify-council.sh          # READ-ONLY: the exit test; one te
 
 A council run costs roughly seven answers plus a summary, about 10 to 20 cents. Limits are in `platform/charts/council/files/council.yaml`.
 
+## 12. Phase 6.1: the council front end
+
+The council gets its own web app at `https://council.<your domain>`: write a brief and convene the council, watch the seats in an arc answer one by one, read the clerk's summary and verdict, and keep every decision record, with the steps, who backs which claim, every answer and where the brief went. People sign in with Keycloak as for the workspace (realm role `workspace-user`); the browser holds only a signed session cookie. The council service stays internal; the front end talks to it inside the cluster ([ADR 0018](../adr/0018-council-front-end.md)).
+
+Both images are built by GitHub Actions when you push: the council service 0.2.0 (now with a stream of events and structured records) and the new `ghcr.io/polyclave/council-web`. The first time, give the repository write access to the new package and make it public, as for the council.
+
+```bash
+bash scripts/do/61-write-secrets.sh           # CHANGES repo files: adds council-web.sops.yaml, the front end's client secret to keycloak.sops.yaml
+git add -A && git commit -m "Phase 6.1: council front end" && git push
+#   wait for the council-image and council-web-image workflows; make ghcr.io/polyclave/council-web public
+bash scripts/mirror/check-images.sh           # READ-ONLY: includes council:0.2.0 and council-web:0.1.0
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster
+```
+
+Then open `https://council.<your domain>`, sign in, write a short brief and convene the council. Then:
+
+```bash
+bash scripts/do/84-verify-council.sh          # READ-ONLY: the council still passes (one test run)
+bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the exit test for the front end
+```
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:
@@ -280,6 +301,8 @@ The state bucket is kept, so you can build again later with step 6.
 | The council answers `HTTP 401` or the Council endpoint shows an error | The workspace and the council must share `COUNCIL_API_KEY`: run `61-write-secrets.sh`, commit, push and deploy; LibreChat restarts with the new secret. |
 | A seat shows "No answer: HTTP 401" or "403" in a council run | The council's gateway key is not registered or does not allow that model: run `82-gateway-keys.sh`. |
 | `check-images.sh`: `ghcr.io/polyclave/council:<VERSION> is not published or not public yet` | Check the council-image workflow on GitHub; then on GitHub, organization **Packages → council → Package settings → Change visibility → Public**. |
+| `council.<domain>` says "Sign-in did not finish" | The Keycloak client `council-web` needs the secret from `61-write-secrets.sh`: run it, commit, push and deploy; then sign in again. |
+| `council.<domain>` says "You do not have access to the council" | The account needs the realm role `workspace-user` (group `workspace-users`); sign out and in again after adding it. |
 | The answer stops after 15 minutes | The longest request the Gateway allows (`requestTimeout` in `platform/charts/workspace/values.yaml`). |
 | A model fails in `81-verify-gateway.sh` | Ask it directly: `bash scripts/do/80-gateway.sh ask <model> "hello"` shows the provider's error. A wrong model ID or a key without access is the usual cause. |
 | Locked out of Keycloak | [Handbook, Break-glass](admin/README.md#break-glass). |
