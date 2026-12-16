@@ -23,7 +23,9 @@ providers:
     keyEnv: GEMINI_API_KEY
 
 # The council: seven seats and a clerk. "name" is what apps ask for; "id" is the provider's
-# model ID. Prices are US dollars per 1M tokens, from the providers' pricing pages
+# model ID, exactly as the provider lists it (DigitalOcean: GET https://inference.do-ai.run/v1/models;
+# its spelling is not consistent, for example openai-gpt-6-1-sol next to openai-gpt-6.2-sol).
+# Prices are US dollars per 1M tokens, from the providers' pricing pages
 # (DigitalOcean, verified Dec 12, 2026); the gateway uses them to count spend against the
 # budgets. Change a seat here, in a pull request.
 models:
@@ -35,7 +37,7 @@ models:
   - name: gpt-6.1-sol
     seat: 2
     provider: digitalocean
-    id: openai-gpt-6.1-sol                     # GPT-6.2 Sol is not offered to this account
+    id: openai-gpt-6-1-sol                     # dashes, not dots: DigitalOcean's own spelling
     usdPerMillion: {input: 2.00, output: 10.00}
   - name: gemini-4-carbon
     seat: 3
