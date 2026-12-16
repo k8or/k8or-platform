@@ -232,10 +232,10 @@ bash scripts/do/82-gateway-keys.sh            # CHANGES the gateway: registers t
 Then open `https://chat.<your domain>`; new chats start on the **Council**. Write a short brief and watch the seats answer, then the clerk. Then:
 
 ```bash
-bash scripts/do/84-verify-council.sh          # READ-ONLY: the exit test; one test run, about 5 to 10 cents
+bash scripts/do/84-verify-council.sh          # READ-ONLY: the exit test; one test run, about 10 to 20 cents
 ```
 
-A council run costs roughly seven answers plus a summary. Limits are in `platform/charts/council/files/council.yaml`.
+A council run costs roughly seven answers plus a summary, about 10 to 20 cents. Limits are in `platform/charts/council/files/council.yaml`.
 
 ## Stop the charges
 

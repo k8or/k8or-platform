@@ -225,7 +225,7 @@ The council service sends one brief to all seven seats at once, each answering f
 | See the council's spend this month | `bash scripts/do/80-gateway.sh keys` (the key `council`) |
 | Change a seat's role or the limits | Edit `platform/charts/council/files/council.yaml` in a pull request, deploy |
 | Publish a change to the service | Change `apps/council`, bump `apps/council/VERSION` and the image tag in `platform/charts/council/values.yaml`, push; CI tests, builds and publishes it |
-| Check it | `bash scripts/do/84-verify-council.sh` (one test run, about 5 to 10 cents) |
+| Check it | `bash scripts/do/84-verify-council.sh` (one test run, about 10 to 20 cents) |
 
 If the council key leaks: `ROTATE=council-env.COUNCIL_API_KEY bash scripts/do/61-write-secrets.sh`, commit, push, deploy (both apps get the new key). For its gateway key: `80-gateway.sh revoke council`, then `ROTATE=council-env.GATEWAY_KEY` the same way, deploy, and run `82-gateway-keys.sh`.
 
