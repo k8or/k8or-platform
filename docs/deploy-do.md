@@ -158,6 +158,31 @@ Then open `https://kube.<your domain>`, choose **Sign In**, and check that you s
 
 The Keycloak admin console is at `https://auth.<your domain>/admin/polyclave/console/`. Keycloak's own master realm is closed to the internet; for emergencies, `62-keycloak-breakglass.sh` reaches it from the server ([handbook, Break-glass](admin/README.md#break-glass)).
 
+## 9. Phase 4: model gateway
+
+At the end of Phase 4, one gateway (LiteLLM) inside the cluster answers for every model: seven council seats and a cheap "clerk" model, through two providers, DigitalOcean serverless inference and Google's Gemini API. Apps call the gateway with their own keys and budgets; the provider keys never leave it. It has no public address. The whole platform's spending is capped each month (`budget` in `platform/charts/models/values.yaml`). No GPUs: the models are hosted by the providers.
+
+You need two keys, created in your own accounts:
+
+- **DigitalOcean model access key:** control panel, **Inference → Serverless Inference → Create model access key** (starts with `sk-do-`).
+- **Gemini API key:** Google AI Studio, on a project with billing turned on (the paid tier), so your prompts are not used to improve Google's products.
+
+Put both in your settings file, then write them encrypted, mirror the gateway, and deploy:
+
+```bash
+vi ~/.polyclave/do.env                        # set DO_INFERENCE_KEY=... and GEMINI_API_KEY=...
+bash scripts/do/61-write-secrets.sh           # CHANGES repo files: adds platform/secrets/do/litellm.sops.yaml (encrypted)
+bash scripts/mirror/mirror-artifacts.sh       # CHANGES ghcr.io: 1 image (LiteLLM); make the new package public
+bash scripts/mirror/check-images.sh           # READ-ONLY
+git add -A && git commit -m "Phase 4: model gateway" && git push
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster
+bash scripts/do/81-verify-gateway.sh          # READ-ONLY: the exit test; costs well under one cent
+```
+
+The first start of the gateway sets up its tables in the `litellm` database (granted in section 8 by `63-grant-db-access.sh`), which takes a few minutes. Day-to-day use (status, spend, a question to one model, keys for apps) is `bash scripts/do/80-gateway.sh`; see the [handbook, Model gateway](admin/README.md#model-gateway).
+
+To change a seat, a price or the budget, edit `platform/charts/models/values.yaml` in a pull request.
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:
@@ -196,6 +221,7 @@ The state bucket is kept, so you can build again later with step 6.
 | `429 Too Many Requests` on the sign-in page | The per-address limit; wait a minute. Limits are in `platform/charts/identity/values.yaml` (`rateLimits`). |
 | Every HTTPS address resets the connection | Run `bash scripts/do/71-check-gateway.sh` (READ-ONLY) and read the Envoy and load balancer sections. |
 | Headlamp shows nothing, or says you are not allowed | [Handbook, Cluster console](admin/README.md#cluster-console): verified email, `platform-admins`, and `PC_CLUSTER_SSO=on` applied with 20 and 21. |
+| A model fails in `81-verify-gateway.sh` | Ask it directly: `bash scripts/do/80-gateway.sh ask <model> "hello"` shows the provider's error. A wrong model ID or a key without access is the usual cause. |
 | Locked out of Keycloak | [Handbook, Break-glass](admin/README.md#break-glass). |
 | Keycloak not ready after 10 minutes (70) | `kubectl -n keycloak describe keycloak keycloak` and `kubectl -n keycloak logs keycloak-0`. Usually the database: check `keycloak-db`. |
 | `BucketAlreadyExists` during step 6 | Someone else has that bucket name. Change the suffix in `do.env`. |

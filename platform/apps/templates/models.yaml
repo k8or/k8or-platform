@@ -1,0 +1,2 @@
+{{- /* The model gateway (Phase 4). After the secrets (wave 1), which hold its keys. */}}
+{{- include "polyclave.localApp" (dict "root" . "name" "models" "namespace" "models" "wave" "4") }}

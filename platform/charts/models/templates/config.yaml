@@ -1,0 +1,41 @@
+{{- /* LiteLLM's configuration, built from values.yaml. Keys are read from the environment
+(secret litellm-env), never written here. */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-config
+  namespace: {{ .Release.Namespace }}
+data:
+  config.yaml: |
+    model_list:
+    {{- range .Values.models }}
+    {{- $p := index $.Values.providers .provider }}
+      - model_name: {{ .name }}
+        litellm_params:
+    {{- if eq .provider "digitalocean" }}
+          model: {{ printf "openai/%s" .id }}
+          api_base: {{ $p.apiBase }}
+    {{- else if eq .provider "google" }}
+          model: {{ printf "gemini/%s" .id }}
+    {{- end }}
+          api_key: {{ printf "os.environ/%s" $p.keyEnv }}
+          input_cost_per_token: {{ divf .usdPerMillion.input 1000000 }}
+          output_cost_per_token: {{ divf .usdPerMillion.output 1000000 }}
+        model_info:
+          seat: {{ .seat | quote }}
+    {{- end }}
+
+    litellm_settings:
+      # whole-platform cap; refused once reached, reset every period
+      max_budget: {{ .Values.budget.maxUsd }}
+      budget_duration: {{ .Values.budget.period }}
+      # newer models reject some sampling parameters; drop them instead of failing
+      drop_params: true
+      telemetry: false
+
+    general_settings:
+      master_key: os.environ/LITELLM_MASTER_KEY
+      database_url: os.environ/DATABASE_URL
+      # spend is recorded per key and model; prompt and answer text is never stored
+      store_prompts_in_spend_logs: false
+      disable_spend_logs: false

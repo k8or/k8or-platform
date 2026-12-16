@@ -77,7 +77,18 @@ spec:
 EOF
 ok "polyclave-platform now follows $REVISION"
 
-say "Waiting for every component to be Synced and Healthy (up to 20 minutes)"
+# Argo CD keeps a cached copy of the repo and reports "Synced" against it, so without this it
+# can look done before it has seen the latest push. Ask every application to fetch now, and
+# again once the root has the new commit (the components follow the root).
+SHA="$(git -C "$REPO_DIR" rev-parse HEAD)"
+refresh_all() {
+  kubectl -n argocd get applications -o name 2>/dev/null \
+    | xargs -r -I{} kubectl -n argocd annotate {} argocd.argoproj.io/refresh=hard --overwrite >/dev/null 2>&1 || true
+}
+refresh_all
+REFRESHED_AFTER_ROOT=0
+
+say "Waiting for every component to be Synced and Healthy at ${SHA:0:7} (up to 20 minutes)"
 SECONDS=0
 while :; do
   # the API server drops a connection now and then; just try again next round
@@ -87,7 +98,11 @@ while :; do
   total="$(jq '.items | length' <<<"$json")"
   good="$(jq '[.items[] | select(.status.sync.status=="Synced" and .status.health.status=="Healthy")] | length' <<<"$json")"
   expected=$(( $(find "$REPO_DIR/platform/apps/templates" -name '*.yaml' | wc -l) + 1 ))
-  [ "$total" -ge "$expected" ] && [ "$good" -eq "$total" ] && break
+  root_rev="$(jq -r '.items[] | select(.metadata.name=="polyclave-platform") | .status.sync.revision // ""' <<<"$json")"
+  if [ "$root_rev" = "$SHA" ] && [ "$REFRESHED_AFTER_ROOT" = 0 ]; then
+    refresh_all; REFRESHED_AFTER_ROOT=1; sleep 10; continue
+  fi
+  [ "$root_rev" = "$SHA" ] && [ "$total" -ge "$expected" ] && [ "$good" -eq "$total" ] && break
   [ "$SECONDS" -ge 1200 ] && { echo; kubectl -n argocd get applications; die "not all components are healthy after 20 minutes."; }
   timer "$good of $total healthy" "$SECONDS"
   sleep 10

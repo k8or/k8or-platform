@@ -47,7 +47,7 @@ data:
               <tr><td><a href="https://auth.{{ $d }}/realms/polyclave/account" target="_blank" rel="noopener noreferrer">auth.{{ $d }}</a></td><td>Sign-in for every console (Keycloak)</td><td>Platform users; administrators with a passkey</td></tr>
               <tr><td><a href="https://argocd.{{ $d }}" target="_blank" rel="noopener noreferrer">argocd.{{ $d }}</a></td><td>Deployment console: everything installed from Git (Argo CD)</td><td>Administrators</td></tr>
               <tr><td><a href="https://kube.{{ $d }}" target="_blank" rel="noopener noreferrer">kube.{{ $d }}</a></td><td>Cluster console: nodes, workloads, logs (Headlamp)</td><td>Administrators, each acting as themselves</td></tr>
-              <tr class="pc-soon"><td>models.{{ $d }}</td><td>Model gateway: one door to every model</td><td><span class="pc-pill">Coming in Phase 4</span></td></tr>
+              <tr class="pc-soon"><td>no public address</td><td>Model gateway: one door to every model, inside the platform only</td><td><span class="pc-pill">Internal only</span></td></tr>
               <tr class="pc-soon"><td>chat.{{ $d }}</td><td>Research workspace where models deliberate</td><td><span class="pc-pill">Coming in Phase 5</span></td></tr>
             </tbody>
           </table>

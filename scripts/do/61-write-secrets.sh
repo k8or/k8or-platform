@@ -8,6 +8,9 @@
 #   keycloak-bootstrap-admin  Keycloak's own admin login (generated once)
 #   keycloak-realm        Argo CD's client secret and your first sign-in password (generated once)
 #   argocd-oidc           the same client secret, for Argo CD
+#   litellm-env           the model gateway (Phase 4): its master and salt keys (generated once),
+#                         its database login (from OpenTofu), and the provider keys
+#                         DO_INFERENCE_KEY and GEMINI_API_KEY from do.env (skipped until both are set)
 # Generated values are kept on re-runs; a file is rewritten only when its content changes.
 # To replace a generated value on purpose, name it in ROTATE, for example:
 #   ROTATE=keycloak-bootstrap-admin.password bash scripts/do/61-write-secrets.sh
@@ -24,6 +27,12 @@ set_tofu_vars
 [ -f "$REPO_DIR/.sops.yaml" ] || die "no .sops.yaml. Run: bash scripts/do/60-setup-sops.sh"
 [ -f "$PC_HOME/age.key" ] || die "no age key at $PC_HOME/age.key. Run: bash scripts/do/60-setup-sops.sh"
 [ -n "${DO_DNS_TOKEN:-}" ] || die "DO_DNS_TOKEN is empty in $ENV_FILE."
+if [ -n "${DO_INFERENCE_KEY:-}" ] && [ -n "${GEMINI_API_KEY:-}" ]; then
+  export DO_INFERENCE_KEY GEMINI_API_KEY
+else
+  warn "DO_INFERENCE_KEY or GEMINI_API_KEY is empty in $ENV_FILE: the model gateway's secret is skipped (Phase 4)"
+  unset DO_INFERENCE_KEY GEMINI_API_KEY
+fi
 export SOPS_AGE_KEY_FILE="$PC_HOME/age.key"
 
 say "Reading database details from OpenTofu (read-only)"
@@ -128,6 +137,23 @@ write("argocd-oidc.sops.yaml", sops_secret("argocd-oidc", "argocd", [
     {"name": "argocd-oidc",
      "labels": {"app.kubernetes.io/part-of": "argocd"},
      "stringData": {"clientSecret": argocd_secret}}]))
+
+if os.environ.get("DO_INFERENCE_KEY") and os.environ.get("GEMINI_API_KEY"):
+    from urllib.parse import quote
+    ll_path = f"{out_dir}/litellm.sops.yaml"
+    ll_old = existing(ll_path)
+    db_url = "postgresql://litellm:{}@{}:25060/litellm?sslmode=require".format(
+        quote(tofu["postgres_passwords"]["value"]["litellm"], safe=""),
+        tofu["postgres_private_host"]["value"])
+    write("litellm.sops.yaml", sops_secret("litellm", "models", [
+        {"name": "litellm-env", "stringData": {
+            # the gateway's admin key: never given to an app; apps get their own keys
+            "LITELLM_MASTER_KEY": keep(ll_old, "litellm-env", "LITELLM_MASTER_KEY", "sk-" + gen(40)),
+            # encrypts provider keys stored in the gateway's database: never rotate it
+            "LITELLM_SALT_KEY": keep(ll_old, "litellm-env", "LITELLM_SALT_KEY", "sk-" + gen(40)),
+            "DATABASE_URL": db_url,
+            "DO_INFERENCE_KEY": os.environ["DO_INFERENCE_KEY"],
+            "GEMINI_API_KEY": os.environ["GEMINI_API_KEY"]}}]))
 PY
 
 say "Checking that no value is stored in plain text"
@@ -150,7 +176,7 @@ cat <<EOF
 
 Commit on your branch:
   git add .sops.yaml platform/secrets/do
-  git commit -m "Encrypted secrets for Phase 3"
+  git commit -m "Encrypted secrets"
   git push
 Then: bash scripts/do/42-deploy-platform.sh
 EOF
