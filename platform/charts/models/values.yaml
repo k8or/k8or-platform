@@ -1,0 +1,79 @@
+# The model gateway (LiteLLM): one door to every model. Phase 4.
+# Set by the app of apps (platform/apps): cloud and domain.
+cloud: do
+domain: polyclave.com
+
+image: ghcr.io/polyclave/mirror/berriai/litellm:v1.113.4
+
+# Whole-platform spending cap, US dollars, reset every month. Requests are refused once
+# it is reached. Each app also gets its own smaller budget (scripts/do/80-gateway.sh key).
+budget:
+  maxUsd: 100
+  period: 1mo
+
+# Database: the litellm database and user created in Phase 1 (connection string in the
+# secret litellm-env, written by scripts/do/61-write-secrets.sh).
+
+# Providers. Keys come from the secret litellm-env, never from here.
+providers:
+  digitalocean:
+    apiBase: https://inference.do-ai.run/v1     # OpenAI-compatible; model IDs are DigitalOcean's
+    keyEnv: DO_INFERENCE_KEY
+  google:
+    keyEnv: GEMINI_API_KEY
+
+# The council: seven seats and a clerk. "name" is what apps ask for; "id" is the provider's
+# model ID. Prices are US dollars per 1M tokens, from the providers' pricing pages
+# (DigitalOcean, verified Dec 12, 2026); the gateway uses them to count spend against the
+# budgets. Change a seat here, in a pull request.
+models:
+  - name: claude-opus-5.5
+    seat: 1
+    provider: digitalocean
+    id: anthropic-claude-opus-5.5
+    usdPerMillion: {input: 4.00, output: 20.00}
+  - name: gpt-6.2-sol
+    seat: 2
+    provider: digitalocean
+    id: openai-gpt-6.2-sol
+    usdPerMillion: {input: 2.00, output: 10.00}
+  - name: gemini-4-argon
+    seat: 3
+    provider: google
+    id: gemini-4-argon
+    # VERIFY: Google's pricing page did not list this model when Phase 4 was written. These
+    # are deliberately high estimates, so the budget errs on the safe side; replace them with
+    # the published price.
+    usdPerMillion: {input: 5.00, output: 30.00}
+  - name: kimi-k3.1-pro
+    seat: 4
+    provider: digitalocean
+    id: kimi-k3.1-pro
+    usdPerMillion: {input: 2.00, output: 10.00}
+  - name: deepseek-v4-pro
+    seat: 5
+    provider: digitalocean
+    id: deepseek-v4-pro-0813
+    usdPerMillion: {input: 1.32, output: 3.96}
+  - name: glm-5.3
+    seat: 6
+    provider: digitalocean
+    id: glm-5.3
+    usdPerMillion: {input: 1.40, output: 4.40}
+  - name: qwen3.8-max
+    seat: 7
+    provider: digitalocean
+    id: qwen3.8-max
+    usdPerMillion: {input: 2.00, output: 6.00}
+  - name: clerk
+    seat: clerk                                  # cheap model for summaries and formatting
+    provider: digitalocean
+    id: deepseek-v4-flash-0731
+    usdPerMillion: {input: 0.14, output: 0.28}
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 768Mi
+  limits:
+    memory: 2Gi

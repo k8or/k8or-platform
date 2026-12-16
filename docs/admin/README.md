@@ -1,6 +1,6 @@
 # Administrator handbook
 
-**Document version:** 1.3 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
+**Document version:** 1.4 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
 
 How people sign in to Polyclave, and every procedure an administrator follows: enrolling a passkey, adding and removing administrators, recovering from a lockout, rotating the emergency password and reviewing the records. Read it once before you become an administrator, and keep it at hand.
 
@@ -162,6 +162,27 @@ To give someone read-only access later, create a realm role (for example `cluste
 
 If Headlamp says you are not allowed to see anything: check that your email is verified, that you are in `platform-admins`, and that `bash scripts/do/70-verify-identity.sh` shows "the cluster trusts Keycloak".
 
+## Model gateway
+
+The gateway (LiteLLM) is the only way anything on the platform reaches a model. It has no public address: apps inside the cluster call `http://litellm.models.svc:4000/v1`, and administrators use `scripts/do/80-gateway.sh` on the admin server, which talks to it through `kubectl`.
+
+| Task | Command |
+| --- | --- |
+| Models and this month's spend | `bash scripts/do/80-gateway.sh status` |
+| Ask one model a question | `bash scripts/do/80-gateway.sh ask claude-opus-5.5 "..."` (costs a few cents at most) |
+| List the apps' keys and their spend | `bash scripts/do/80-gateway.sh keys` |
+| Give an app a key with its own monthly budget | `bash scripts/do/80-gateway.sh key librechat 50` |
+| Take a key away | `bash scripts/do/80-gateway.sh revoke librechat` |
+
+Rules:
+
+- **Each app gets its own key** with its own monthly budget. Never give an app the master key; it lives only in the encrypted secret `litellm-env` and inside the gateway's pod.
+- **The platform budget** (`budget` in `platform/charts/models/values.yaml`) caps all spending together each month. Once it is reached, the gateway refuses requests until the next month or until the budget is raised in a pull request.
+- **No prompt text is kept.** The gateway records who spent what on which model, never the questions or answers.
+- **Provider keys** (DigitalOcean inference, Gemini) are in `~/.polyclave/do.env` on the admin server and, encrypted, in Git. To replace one: change it in `do.env`, run `61-write-secrets.sh`, commit, push; the gateway restarts with it. Then delete the old key in the provider's console.
+- **If a key leaks:** revoke it (`80-gateway.sh revoke NAME`), check `80-gateway.sh keys` for its spend, and give the app a new one.
+- **Prices:** the gateway counts spend from the prices in `values.yaml`. When a provider changes a price, change it there too. Check each provider's own bill monthly against `80-gateway.sh status`.
+
 ## Changing the sign-in settings
 
 The realm is applied from `realm-config.yaml` after every Argo CD sync, by the job `realm-config` in the `keycloak` namespace. A setting changed in the admin console that is also in that file is put back at the next sync. To change sign-in:
@@ -180,3 +201,4 @@ Accounts, group membership and credentials are not in the file (apart from the f
 | 1.1 | 2026-12 | If the account page shows "Something went wrong" (401), the user lacks the realm's default roles. |
 | 1.2 | 2026-12 | Keys are enrolled under **Passkey** (Keycloak 26.8 wording); a second key should be a different device. |
 | 1.3 | 2026-12 | Cluster console (Headlamp at `kube.<domain>`) and cluster sign-in through Keycloak. |
+| 1.4 | 2026-12 | Model gateway: commands, app keys and budgets, provider keys. |

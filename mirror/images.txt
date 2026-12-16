@@ -33,6 +33,9 @@ quay.io/keycloak/keycloak:26.8.2
 # Headlamp, the cluster console at kube.<domain>
 ghcr.io/headlamp-k8s/headlamp:v0.46.0
 
+# LiteLLM, the model gateway (Phase 4)
+ghcr.io/berriai/litellm:v1.113.4
+
 # keycloak-config-cli: applies the polyclave realm from Git (platform/charts/identity)
 quay.io/adorsys/keycloak-config-cli:6.6.0-26.8.1
 

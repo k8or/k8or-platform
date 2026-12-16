@@ -173,3 +173,21 @@ if [ "${PC_NO_LOG:-0}" != "1" ] && [ -z "${PC_LOG_FILE:-}" ]; then
   printf '# %s  %s  branch %s\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')" "$(basename "${BASH_SOURCE[1]:-$0}")" \
     "$(git -C "$(dirname "${BASH_SOURCE[1]:-$0}")" branch --show-current 2>/dev/null || echo '-')" >> "$PC_LOG_FILE"
 fi
+
+# Calls the model gateway's API from inside its pod, with the gateway's master key, which never
+# leaves the cluster. Usage: gateway_api METHOD PATH  (JSON body on stdin for POST).
+# Prints the response body; returns non-zero on an HTTP error.
+gateway_api() {
+  kubectl -n models exec -i deploy/litellm -c litellm -- python3 -c '
+import os, sys, urllib.request, urllib.error
+method, path = sys.argv[1], sys.argv[2]
+body = sys.stdin.read().encode() if method != "GET" else None
+req = urllib.request.Request("http://127.0.0.1:4000" + path, data=body, method=method,
+    headers={"Authorization": "Bearer " + os.environ["LITELLM_MASTER_KEY"],
+             "Content-Type": "application/json"})
+try:
+    print(urllib.request.urlopen(req, timeout=180).read().decode())
+except urllib.error.HTTPError as e:
+    print(e.read().decode()); sys.exit(1)
+' "$1" "$2"
+}
