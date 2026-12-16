@@ -19,3 +19,9 @@ compose/LibreChat/
 *.tfvars
 !*.tfvars.example
 # .terraform.lock.hcl is committed on purpose: it pins provider checksums
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/

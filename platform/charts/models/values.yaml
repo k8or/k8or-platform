@@ -25,6 +25,8 @@ providers:
 # The council: seven seats and a clerk. "name" is what apps ask for; "id" is the provider's
 # model ID, exactly as the provider lists it (DigitalOcean: GET https://inference.do-ai.run/v1/models;
 # its spelling is not consistent, for example openai-gpt-6-1-sol next to openai-gpt-6.2-sol).
+# dataTerms is what the provider keeps of a prompt (ADR 0016): zero-retention, logged-55-days
+# or unconfirmed. Confidential material may go only to zero-retention models.
 # Prices are US dollars per 1M tokens, from the providers' pricing pages
 # (DigitalOcean, verified Dec 12, 2026); the gateway uses them to count spend against the
 # budgets. Change a seat here, in a pull request.
@@ -34,11 +36,13 @@ models:
     provider: digitalocean
     id: anthropic-claude-opus-5.5
     usdPerMillion: {input: 4.00, output: 20.00}
+    dataTerms: zero-retention   # Anthropic via DigitalOcean: deleted after the answer (ADR 0016)
   - name: gpt-6.1-sol
     seat: 2
     provider: digitalocean
     id: openai-gpt-6-1-sol                     # dashes, not dots: DigitalOcean's own spelling
     usdPerMillion: {input: 2.00, output: 10.00}
+    dataTerms: unconfirmed      # OpenAI via DigitalOcean: DigitalOcean's pages disagree on zero retention (ADR 0016)
   - name: gemini-4-carbon
     seat: 3
     provider: google
@@ -47,26 +51,31 @@ models:
     # VERIFY the price: these are deliberately high estimates, so the budget errs on the
     # safe side; replace them with the price Google publishes for this model.
     usdPerMillion: {input: 5.00, output: 30.00}
+    dataTerms: logged-55-days   # Google paid tier: kept 55 days for abuse checks, not trained on (ADR 0016)
   - name: kimi-k3.1-pro
     seat: 4
     provider: digitalocean
     id: kimi-k3.1-pro
     usdPerMillion: {input: 2.00, output: 10.00}
+    dataTerms: zero-retention   # hosted by DigitalOcean: never sent to the model maker (ADR 0016)
   - name: deepseek-v4-pro
     seat: 5
     provider: digitalocean
     id: deepseek-v4-pro-0813
     usdPerMillion: {input: 1.32, output: 3.96}
+    dataTerms: zero-retention   # hosted by DigitalOcean (ADR 0016)
   - name: glm-5.3
     seat: 6
     provider: digitalocean
     id: glm-5.3
     usdPerMillion: {input: 1.40, output: 4.40}
+    dataTerms: zero-retention   # hosted by DigitalOcean (ADR 0016)
   - name: qwen3.8-max
     seat: 7
     provider: digitalocean
     id: qwen3.8-max
     usdPerMillion: {input: 2.00, output: 6.00}
+    dataTerms: zero-retention   # hosted by DigitalOcean (ADR 0016)
   - name: clerk
     seat: clerk                                  # summaries and formatting, not a council seat
     provider: digitalocean
@@ -74,6 +83,22 @@ models:
     # but needs a model access key that includes it.
     id: deepseek-v4-pro-0813
     usdPerMillion: {input: 1.32, output: 3.96}
+    dataTerms: zero-retention   # hosted by DigitalOcean (ADR 0016)
+
+# Apps that call the gateway, each with its own key and monthly limit (inside the platform's
+# budget above). The key itself lives only in the app's encrypted secret (61-write-secrets.sh);
+# scripts/do/82-gateway-keys.sh registers it, never showing it. Each key may use every model above.
+appKeys:
+  - alias: librechat              # the workspace's own seats (Phase 5)
+    namespace: librechat
+    secret: librechat-credentials-env
+    field: POLYCLAVE_GATEWAY_KEY
+    maxUsd: 100
+  - alias: council                # the council service (Phase 5)
+    namespace: council
+    secret: council-env
+    field: GATEWAY_KEY
+    maxUsd: 100
 
 resources:
   requests:

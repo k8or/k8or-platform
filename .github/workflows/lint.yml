@@ -48,7 +48,7 @@ jobs:
       - name: helm lint
         run: |
           helm lint platform/apps platform/charts/gateway platform/charts/hello platform/charts/identity \
-            platform/charts/models platform/charts/ratelimit platform/charts/workspace
+            platform/charts/models platform/charts/ratelimit platform/charts/workspace platform/charts/council
       - name: render and validate against Kubernetes and CRD schemas
         run: |
           curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | tar xz kubeconform
@@ -60,6 +60,7 @@ jobs:
           helm template ratelimit platform/charts/ratelimit --namespace envoy-gateway-system > rendered/ratelimit.yaml
           helm template models platform/charts/models --namespace models > rendered/models.yaml
           helm template workspace platform/charts/workspace --namespace librechat > rendered/workspace.yaml
+          helm template council platform/charts/council --namespace council > rendered/council.yaml
           kubectl kustomize platform/vendor/keycloak-operator > rendered/keycloak-operator.yaml
           # schemas for Keycloak resources, from the vendored operator CRDs
           mkdir -p schemas

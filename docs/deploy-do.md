@@ -199,7 +199,7 @@ bash scripts/mirror/check-images.sh           # READ-ONLY
 bash scripts/do/64-check-mongo-tls.sh         # READ-ONLY: the database's certificate is trusted, from inside the cluster
 git add -A && git commit -m "Phase 5: workspace" && git push
 bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster
-bash scripts/do/82-workspace-key.sh           # CHANGES the gateway: registers the workspace's own key
+bash scripts/do/82-gateway-keys.sh            # CHANGES the gateway: registers the workspace's own key
 ```
 
 Then open `https://chat.<your domain>`, choose **Sign in with Polyclave**, sign in, pick a council seat and ask it something. Then:
@@ -209,6 +209,33 @@ bash scripts/do/83-verify-workspace.sh        # READ-ONLY: the exit test; costs 
 ```
 
 To let someone else use the workspace, give them a Keycloak account in the group `workspace-users`; see the [handbook, Workspace](admin/README.md#workspace).
+
+## 11. Phase 5: the council
+
+The council service sends one brief to all seven seats at once, each answering from its role, then the clerk sums up where they agree, where they differ, and what to do. In the workspace it is the **Council**, where new chats open. Every run is kept as a decision record in a new `council` database on the managed PostgreSQL. The service has no public address, accepts calls only with its own key, and reaches models only through the gateway with its own key and monthly limit ([ADR 0017](../adr/0017-council-service.md)). Which providers keep prompts, and for how long, is in [ADR 0016](../adr/0016-provider-data-terms.md).
+
+The image `ghcr.io/polyclave/council` is built by GitHub Actions from `apps/council` when you push; the first time, make the package public (as for mirrored images).
+
+```bash
+bash scripts/do/20-plan-cluster.sh            # READ-ONLY: should add the council database and its user
+bash scripts/do/21-apply-cluster.sh           # CHANGES DigitalOcean: creates them
+bash scripts/do/63-grant-db-access.sh         # CHANGES the database: lets the council user create its table
+bash scripts/do/61-write-secrets.sh           # CHANGES repo files: adds council.sops.yaml, the council key to librechat.sops.yaml
+bash scripts/mirror/mirror-artifacts.sh       # CHANGES ghcr.io: the Python base image for the council
+git add -A && git commit -m "Phase 5: council" && git push
+#   wait for the council-image workflow on GitHub, then make ghcr.io/polyclave/council public
+bash scripts/mirror/check-images.sh           # READ-ONLY: includes ghcr.io/polyclave/council:<VERSION>
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster
+bash scripts/do/82-gateway-keys.sh            # CHANGES the gateway: registers the council's own key
+```
+
+Then open `https://chat.<your domain>`; new chats start on the **Council**. Write a short brief and watch the seats answer, then the clerk. Then:
+
+```bash
+bash scripts/do/84-verify-council.sh          # READ-ONLY: the exit test; one test run, about 5 to 10 cents
+```
+
+A council run costs roughly seven answers plus a summary. Limits are in `platform/charts/council/files/council.yaml`.
 
 ## Stop the charges
 
@@ -250,6 +277,9 @@ The state bucket is kept, so you can build again later with step 6.
 | Headlamp shows nothing, or says you are not allowed | [Handbook, Cluster console](admin/README.md#cluster-console): verified email, `platform-admins`, and `PC_CLUSTER_SSO=on` applied with 20 and 21. |
 | The workspace says you are not allowed, or sends you back to its sign-in page | Your Keycloak account needs the realm role `workspace-user` (group `workspace-users`, or `platform-admins`). Sign out at `auth.<domain>` and in again so the new role is in your token. |
 | LibreChat does not start: `MongoServerSelectionError` or a certificate error | `kubectl -n librechat logs deploy/librechat`. Check that `30-verify-cluster.sh` shows MongoDB online, then run `61-write-secrets.sh` again (it reads the connection from OpenTofu), commit, push and deploy. |
+| The council answers `HTTP 401` or the Council endpoint shows an error | The workspace and the council must share `COUNCIL_API_KEY`: run `61-write-secrets.sh`, commit, push and deploy; LibreChat restarts with the new secret. |
+| A seat shows "No answer: HTTP 401" or "403" in a council run | The council's gateway key is not registered or does not allow that model: run `82-gateway-keys.sh`. |
+| `check-images.sh`: `ghcr.io/polyclave/council:<VERSION> is not published or not public yet` | Check the council-image workflow on GitHub; then on GitHub, organization **Packages → council → Package settings → Change visibility → Public**. |
 | The answer stops after 15 minutes | The longest request the Gateway allows (`requestTimeout` in `platform/charts/workspace/values.yaml`). |
 | A model fails in `81-verify-gateway.sh` | Ask it directly: `bash scripts/do/80-gateway.sh ask <model> "hello"` shows the provider's error. A wrong model ID or a key without access is the usual cause. |
 | Locked out of Keycloak | [Handbook, Break-glass](admin/README.md#break-glass). |
