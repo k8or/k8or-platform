@@ -17,3 +17,5 @@ Each significant decision, with its context, the choice made and its consequence
 - [0013 Cluster console and cluster sign-in through Keycloak](0013-cluster-console-and-cluster-sign-in.md)
 - [0014 Model gateway with hosted models](0014-model-gateway.md)
 - [0015 The research workspace](0015-workspace.md)
+- [0016 What each provider keeps of a prompt](0016-provider-data-terms.md)
+- [0017 The council service](0017-council-service.md)

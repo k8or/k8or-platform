@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 63-grant-db-access.sh  [CHANGES THE DATABASE]
 # Lets each app user create its tables in its own database. Since PostgreSQL 15 the public schema
-# no longer lets every user create objects, so the keycloak and litellm users need explicit rights
+# no longer lets every user create objects, so the keycloak, litellm and council users need explicit rights
 # on their databases (Keycloak fails to start with "permission denied for schema public" without it).
 # Runs as the database admin (doadmin) from a short-lived psql pod inside the cluster, because the
 # database firewall admits only the cluster. The admin login comes from doctl at run time and is
@@ -15,7 +15,7 @@ load_versions
 load_env
 use_cluster
 
-APPS=(keycloak litellm)
+APPS=(keycloak litellm council)
 PSQL_IMAGE="ghcr.io/polyclave/mirror/library/postgres:17-alpine"
 
 say "Finding the database (read-only)"

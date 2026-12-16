@@ -7,7 +7,7 @@
 set -euo pipefail
 # shellcheck source=lib-mirror.sh
 . "$(dirname "$0")/lib-mirror.sh"
-for c in helm kubectl python3; do need_cmd "$c"; done
+for c in helm kubectl python3 crane; do need_cmd "$c"; done
 FAILED=0
 CLOUD="${PC_CLOUD:-do}"
 VALUES="$REPO_DIR/platform/values"
@@ -34,7 +34,7 @@ while read -r key chart version _upstream; do
     fail "$chart $version did not render: $(tail -1 "$WORK/$app.err")"
   fi
 done < <(charts)
-for local_chart in gateway hello identity models ratelimit workspace; do
+for local_chart in council gateway hello identity models ratelimit workspace; do
   helm template "$local_chart" "$REPO_DIR/platform/charts/$local_chart" --set cloud="$CLOUD" > "$WORK/$local_chart.yaml" \
     && ok "platform/charts/$local_chart" || fail "platform/charts/$local_chart did not render"
 done
@@ -54,7 +54,17 @@ grep -hoE '(value|image):[[:space:]]*"?(quay\.io|docker\.io|ghcr\.io|registry\.k
   | sed -E 's/^(value|image):[[:space:]]*"?//' >> "$WORK/found.raw"
 sort -u "$WORK/found.raw" > "$WORK/found"
 while read -r img; do
-  if [[ "$img" != "$IMAGE_PREFIX/"* ]]; then
+  # images we build ourselves: ghcr.io/<org>/<app>:<apps/<app>/VERSION>, published by CI
+  own="${img#ghcr.io/$MIRROR_ORG/}"; own_app="${own%%:*}"; own_tag="${own#*:}"
+  if [[ "$img" == "ghcr.io/$MIRROR_ORG/"* && "$own_app" != mirror/* && -f "$REPO_DIR/apps/$own_app/VERSION" ]]; then
+    if [ "$own_tag" != "$(cat "$REPO_DIR/apps/$own_app/VERSION")" ]; then
+      fail "$img does not match apps/$own_app/VERSION ($(cat "$REPO_DIR/apps/$own_app/VERSION"))"
+    elif anon crane digest "$img" >/dev/null 2>&1; then
+      ok "$img (built from apps/$own_app, published and public)"
+    else
+      fail "$img is not published or not public yet (CI: .github/workflows/$own_app-image.yml)"
+    fi
+  elif [[ "$img" != "$IMAGE_PREFIX/"* ]]; then
     fail "$img does not come from our mirror"
   elif ! grep -qx "$img" "$EXPECTED"; then
     fail "$img is not in mirror/images.txt"

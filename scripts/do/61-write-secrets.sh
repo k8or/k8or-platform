@@ -15,6 +15,9 @@
 #   librechat-credentials-env  the workspace (Phase 5): LibreChat's own keys and its gateway key
 #                         (generated once), the workspace client secret, and its MongoDB login
 #                         (from OpenTofu; skipped until the MongoDB cluster exists)
+#   council-env           the council service (Phase 5): the key the workspace presents to it, its
+#                         own gateway key (both generated once; the workspace gets the first one
+#                         too) and its database login (from OpenTofu; skipped until it exists)
 # Generated values are kept on re-runs; a file is rewritten only when its content changes.
 # To replace a generated value on purpose, name it in ROTATE, for example:
 #   ROTATE=keycloak-bootstrap-admin.password bash scripts/do/61-write-secrets.sh
@@ -161,6 +164,25 @@ if os.environ.get("DO_INFERENCE_KEY") and os.environ.get("GEMINI_API_KEY"):
             "DO_INFERENCE_KEY": os.environ["DO_INFERENCE_KEY"],
             "GEMINI_API_KEY": os.environ["GEMINI_API_KEY"]}}]))
 
+# The key the workspace presents to the council service: in both secrets, generated once.
+co_path = f"{out_dir}/council.sops.yaml"
+co_old = existing(co_path)
+council_api_key = keep(co_old, "council-env", "COUNCIL_API_KEY",
+                       keep(existing(f"{out_dir}/librechat.sops.yaml"), "librechat-credentials-env",
+                            "COUNCIL_API_KEY", "sk-" + gen(40)))
+if "council" in tofu["postgres_passwords"]["value"]:
+    from urllib.parse import quote
+    write("council.sops.yaml", sops_secret("council", "council", [
+        {"name": "council-env", "stringData": {
+            "COUNCIL_API_KEY": council_api_key,
+            # the council's own key to the model gateway, registered by 82-gateway-keys.sh
+            "GATEWAY_KEY": keep(co_old, "council-env", "GATEWAY_KEY", "sk-" + gen(40)),
+            "DATABASE_URL": "postgresql://council:{}@{}:25060/council?sslmode=require".format(
+                quote(tofu["postgres_passwords"]["value"]["council"], safe=""),
+                tofu["postgres_private_host"]["value"])}}]))
+else:
+    print("    WARN  no council database in the OpenTofu outputs yet: the council's secret is skipped (Phase 5; run 20 and 21 first)")
+
 if "mongo_private_uri" in tofu and "mongo_password" in tofu:
     from urllib.parse import quote, urlsplit, urlunsplit, parse_qsl, urlencode
     lc_path = f"{out_dir}/librechat.sops.yaml"
@@ -189,8 +211,10 @@ if "mongo_private_uri" in tofu and "mongo_password" in tofu:
             "MEILI_MASTER_KEY": keep(lc_old, "librechat-credentials-env", "MEILI_MASTER_KEY", gen(40)),
             "OPENID_CLIENT_SECRET": librechat_secret,
             "MONGO_URI": mongo_uri,
-            # the workspace's own key to the model gateway, registered by 82-workspace-key.sh
-            "POLYCLAVE_GATEWAY_KEY": keep(lc_old, "librechat-credentials-env", "POLYCLAVE_GATEWAY_KEY", "sk-" + gen(40))}}]))
+            # the workspace's own key to the model gateway, registered by 82-gateway-keys.sh
+            "POLYCLAVE_GATEWAY_KEY": keep(lc_old, "librechat-credentials-env", "POLYCLAVE_GATEWAY_KEY", "sk-" + gen(40)),
+            # the key LibreChat presents to the council service (the same value is in council-env)
+            "COUNCIL_API_KEY": council_api_key}}]))
 else:
     print("    WARN  no MongoDB cluster in the OpenTofu outputs yet: the workspace's secret is skipped (Phase 5; run 20 and 21 first)")
 PY

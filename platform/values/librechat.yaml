@@ -15,7 +15,8 @@ image:
 global:
   librechat:
     # CREDS_KEY, CREDS_IV, JWT_SECRET, JWT_REFRESH_SECRET, MEILI_MASTER_KEY,
-    # OPENID_CLIENT_SECRET, OPENID_SESSION_SECRET, MONGO_URI, POLYCLAVE_GATEWAY_KEY
+    # OPENID_CLIENT_SECRET, OPENID_SESSION_SECRET, MONGO_URI, POLYCLAVE_GATEWAY_KEY,
+    # COUNCIL_API_KEY
     existingSecretName: librechat-credentials-env
 
 librechat:
@@ -61,17 +62,41 @@ librechat:
     SEARCH: "false"
     CHECK_BALANCE: "false"
 
-  # librechat.yaml: the gateway is the only model endpoint. Model names are the council seats
-  # in platform/charts/models/values.yaml; the gateway key allows only those (82-workspace-key.sh).
+  # librechat.yaml: two endpoints, both inside the cluster.
+  #   Council   the council service (platform/charts/council): every seat answers in its role,
+  #             the clerk sums up, and the run is kept as a decision record. New chats open here.
+  #   Polyclave one council seat at a time, straight through the model gateway. Model names are
+  #             those in platform/charts/models/values.yaml; the gateway key allows only those
+  #             (82-gateway-keys.sh).
   configYamlContent: |
     version: 1.3.19
     cache: true
     interface:
-      customWelcome: "Polyclave research workspace. Pick a council seat to begin."
+      customWelcome: "Polyclave research workspace. Write a brief: the council answers, then the clerk sums up."
     registration:
       socialLogins: ["openid"]
+    modelSpecs:
+      prioritize: true
+      list:
+        - name: council
+          label: Council
+          description: Every seat answers in its role, then the clerk sums up. Kept as a decision record.
+          default: true
+          preset:
+            endpoint: Council
+            model: council
     endpoints:
       custom:
+        - name: Council
+          apiKey: "${COUNCIL_API_KEY}"
+          baseURL: http://council.council.svc:8000/v1
+          models:
+            default: [council]
+            fetch: false
+          titleConvo: true
+          titleModel: clerk
+          summarize: false
+          modelDisplayLabel: Council
         - name: Polyclave
           apiKey: "${POLYCLAVE_GATEWAY_KEY}"
           baseURL: http://litellm.models.svc:4000/v1
@@ -88,7 +113,7 @@ librechat:
           titleConvo: true
           titleModel: clerk
           summarize: false
-          modelDisplayLabel: Polyclave council
+          modelDisplayLabel: Polyclave
 
   # Pictures people upload. One disk, so pods are replaced, never run side by side (strategy below).
   imageVolume:
