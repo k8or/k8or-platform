@@ -18,9 +18,11 @@ K8S_MINOR_GOOGLE=               # later
 
 # ---------------------------------------------------------------- DigitalOcean managed services
 DO_POSTGRES_VERSION=17          # check with: doctl databases options versions
+DO_MONGODB_VERSION=8            # the workspace's database (Phase 5); same command
 
 # ---------------------------------------------------------------- workspace (single-machine release)
-LIBRECHAT_REF=v0.8.5            # git tag of github.com/danny-avila/LibreChat; upgrade before Phase 5
+LIBRECHAT_REF=v0.8.5            # git tag for the single-machine release (compose/) only; the platform's
+                                # LibreChat is pinned in platform/apps/values.yaml (chart) and mirror/images.txt
 
 # Default Claude models shown in the workspace picker
 ANTHROPIC_MODELS=claude-opus-5-5,claude-sonnet-5-5,claude-fable-5-2

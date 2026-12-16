@@ -10,4 +10,6 @@ node_max         = 4
 postgres_size    = "db-s-1vcpu-2gb"
 k8s_minor        = "1.36"
 postgres_version = "17"
+mongo_size       = "db-s-1vcpu-1gb"
+mongo_version    = "8"
 backups_bucket   = "polyclave-backups-CHANGE-ME"

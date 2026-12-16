@@ -28,6 +28,22 @@ output "postgres_passwords" {
   sensitive = true
 }
 
+# Read in Phase 5 to build the workspace's encrypted secret; never printed by the scripts.
+# The cluster's private connection string (doadmin); 61-write-secrets.sh swaps in the librechat login.
+output "mongo_private_uri" {
+  value     = digitalocean_database_cluster.mongo.private_uri
+  sensitive = true
+}
+
+output "mongo_password" {
+  value     = digitalocean_database_user.librechat.password
+  sensitive = true
+}
+
+output "mongo_cluster_id" {
+  value = digitalocean_database_cluster.mongo.id
+}
+
 output "backups_bucket" {
   value = digitalocean_spaces_bucket.backups.name
 }

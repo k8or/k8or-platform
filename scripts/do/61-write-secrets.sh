@@ -6,11 +6,15 @@
 #   do-dns-token          DO_DNS_TOKEN from do.env, for external-dns and cert-manager
 #   keycloak-db           PostgreSQL host, user and password for Keycloak (read from OpenTofu)
 #   keycloak-bootstrap-admin  Keycloak's own admin login (generated once)
-#   keycloak-realm        Argo CD's client secret and your first sign-in password (generated once)
+#   keycloak-realm        the Argo CD and workspace client secrets and your first sign-in
+#                         password (generated once)
 #   argocd-oidc           the same client secret, for Argo CD
 #   litellm-env           the model gateway (Phase 4): its master and salt keys (generated once),
 #                         its database login (from OpenTofu), and the provider keys
 #                         DO_INFERENCE_KEY and GEMINI_API_KEY from do.env (skipped until both are set)
+#   librechat-credentials-env  the workspace (Phase 5): LibreChat's own keys and its gateway key
+#                         (generated once), the workspace client secret, and its MongoDB login
+#                         (from OpenTofu; skipped until the MongoDB cluster exists)
 # Generated values are kept on re-runs; a file is rewritten only when its content changes.
 # To replace a generated value on purpose, name it in ROTATE, for example:
 #   ROTATE=keycloak-bootstrap-admin.password bash scripts/do/61-write-secrets.sh
@@ -120,6 +124,7 @@ for ns in ("external-dns", "cert-manager"):
 kc_path = f"{out_dir}/keycloak.sops.yaml"
 kc_old = existing(kc_path)
 argocd_secret = keep(kc_old, "keycloak-realm", "argocd-client-secret", gen(40))
+librechat_secret = keep(kc_old, "keycloak-realm", "librechat-client-secret", gen(40))
 write("keycloak.sops.yaml", sops_secret("keycloak", "keycloak", [
     {"name": "keycloak-db", "stringData": {
         "host": tofu["postgres_private_host"]["value"],
@@ -130,6 +135,7 @@ write("keycloak.sops.yaml", sops_secret("keycloak", "keycloak", [
         "password": keep(kc_old, "keycloak-bootstrap-admin", "password", gen(32))}},
     {"name": "keycloak-realm", "stringData": {
         "argocd-client-secret": argocd_secret,
+        "librechat-client-secret": librechat_secret,
         "admin-first-password": keep(kc_old, "keycloak-realm", "admin-first-password", gen(20))}},
 ]))
 
@@ -154,6 +160,39 @@ if os.environ.get("DO_INFERENCE_KEY") and os.environ.get("GEMINI_API_KEY"):
             "DATABASE_URL": db_url,
             "DO_INFERENCE_KEY": os.environ["DO_INFERENCE_KEY"],
             "GEMINI_API_KEY": os.environ["GEMINI_API_KEY"]}}]))
+
+if "mongo_private_uri" in tofu and "mongo_password" in tofu:
+    from urllib.parse import quote, urlsplit, urlunsplit, parse_qsl, urlencode
+    lc_path = f"{out_dir}/librechat.sops.yaml"
+    lc_old = existing(lc_path)
+    # The cluster's private connection string, with LibreChat's own login and its database.
+    # TLS is required, and the driver verifies the server's certificate against the public
+    # certificate authorities (DigitalOcean publishes no private CA for MongoDB clusters).
+    u = urlsplit(tofu["mongo_private_uri"]["value"])
+    query = dict(parse_qsl(u.query))
+    for weak in ("tlsCAFile", "tlsInsecure", "tlsAllowInvalidCertificates", "tlsAllowInvalidHostnames", "ssl"):
+        query.pop(weak, None)
+    query.update({"tls": "true", "authSource": query.get("authSource", "admin")})
+    netloc = "librechat:{}@{}".format(quote(tofu["mongo_password"]["value"], safe=""), u.netloc.rsplit("@", 1)[-1])
+    mongo_uri = urlunsplit((u.scheme, netloc, "/LibreChat", urlencode(query, safe="/"), ""))
+    hexkey = lambda n: secrets.token_hex(n)
+    write("librechat.sops.yaml", sops_secret("librechat", "librechat", [
+        {"name": "librechat-credentials-env", "stringData": {
+            # encrypt stored credentials: never rotate (stored values could no longer be read)
+            "CREDS_KEY": keep(lc_old, "librechat-credentials-env", "CREDS_KEY", hexkey(32)),
+            "CREDS_IV": keep(lc_old, "librechat-credentials-env", "CREDS_IV", hexkey(16)),
+            # sign LibreChat's sessions: rotating them signs everyone out
+            "JWT_SECRET": keep(lc_old, "librechat-credentials-env", "JWT_SECRET", hexkey(32)),
+            "JWT_REFRESH_SECRET": keep(lc_old, "librechat-credentials-env", "JWT_REFRESH_SECRET", hexkey(32)),
+            "OPENID_SESSION_SECRET": keep(lc_old, "librechat-credentials-env", "OPENID_SESSION_SECRET", hexkey(32)),
+            # search is off; the chart still expects the key to exist
+            "MEILI_MASTER_KEY": keep(lc_old, "librechat-credentials-env", "MEILI_MASTER_KEY", gen(40)),
+            "OPENID_CLIENT_SECRET": librechat_secret,
+            "MONGO_URI": mongo_uri,
+            # the workspace's own key to the model gateway, registered by 82-workspace-key.sh
+            "POLYCLAVE_GATEWAY_KEY": keep(lc_old, "librechat-credentials-env", "POLYCLAVE_GATEWAY_KEY", "sk-" + gen(40))}}]))
+else:
+    print("    WARN  no MongoDB cluster in the OpenTofu outputs yet: the workspace's secret is skipped (Phase 5; run 20 and 21 first)")
 PY
 
 say "Checking that no value is stored in plain text"

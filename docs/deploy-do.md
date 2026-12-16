@@ -183,6 +183,33 @@ The first start of the gateway sets up its tables in the `litellm` database (gra
 
 To change a seat, a price or the budget, edit `platform/charts/models/values.yaml` in a pull request.
 
+## 10. Phase 5: workspace
+
+At the end of this part of Phase 5, the research workspace (LibreChat) runs at `https://chat.<your domain>`. People sign in only through Keycloak, with the password and passkey they already use; LibreChat has no passwords of its own and nobody can sign themselves up. Only people with the Keycloak realm role `workspace-user` get in (platform admins have it). The workspace's only model endpoint is the gateway from section 9, through its own key with its own monthly limit, so the provider keys never reach it. Conversations live in a managed MongoDB on the private network, reachable only from the cluster, over TLS, with the database's certificate verified. Share links are off. LibreChat is installed from its official chart with no changes to its code or look.
+
+The new pieces cost money each month: a managed MongoDB (`db-s-1vcpu-1gb`, about $15) and a 5 GB disk for pictures people upload (about $0.50).
+
+```bash
+bash scripts/do/20-plan-cluster.sh            # READ-ONLY: should add the MongoDB cluster, its firewall and the librechat login
+bash scripts/do/21-apply-cluster.sh           # CHANGES DigitalOcean: creates the MongoDB cluster (about 10 minutes)
+bash scripts/do/30-verify-cluster.sh          # READ-ONLY: MongoDB is online
+bash scripts/do/61-write-secrets.sh           # CHANGES repo files: adds platform/secrets/do/librechat.sops.yaml, updates keycloak.sops.yaml
+bash scripts/mirror/mirror-artifacts.sh       # CHANGES ghcr.io: 1 chart and 1 image (LibreChat); make the new packages public
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/64-check-mongo-tls.sh         # READ-ONLY: the database's certificate is trusted, from inside the cluster
+git add -A && git commit -m "Phase 5: workspace" && git push
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster
+bash scripts/do/82-workspace-key.sh           # CHANGES the gateway: registers the workspace's own key
+```
+
+Then open `https://chat.<your domain>`, choose **Sign in with Polyclave**, sign in, pick a council seat and ask it something. Then:
+
+```bash
+bash scripts/do/83-verify-workspace.sh        # READ-ONLY: the exit test; costs a fraction of a cent
+```
+
+To let someone else use the workspace, give them a Keycloak account in the group `workspace-users`; see the [handbook, Workspace](admin/README.md#workspace).
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:
@@ -192,7 +219,7 @@ source scripts/do/use-cluster.sh
 kubectl -n argocd delete application polyclave-platform   # removes the components and the load balancer
 ```
 
-Then delete the cluster and database:
+Then delete the cluster and the databases:
 
 ```bash
 bash scripts/do/90-destroy-cluster.sh       # CHANGES, DELETES DATA: asks you to type the cluster name
@@ -221,6 +248,9 @@ The state bucket is kept, so you can build again later with step 6.
 | `429 Too Many Requests` on the sign-in page | The per-address limit; wait a minute. Limits are in `platform/charts/identity/values.yaml` (`rateLimits`). |
 | Every HTTPS address resets the connection | Run `bash scripts/do/71-check-gateway.sh` (READ-ONLY) and read the Envoy and load balancer sections. |
 | Headlamp shows nothing, or says you are not allowed | [Handbook, Cluster console](admin/README.md#cluster-console): verified email, `platform-admins`, and `PC_CLUSTER_SSO=on` applied with 20 and 21. |
+| The workspace says you are not allowed, or sends you back to its sign-in page | Your Keycloak account needs the realm role `workspace-user` (group `workspace-users`, or `platform-admins`). Sign out at `auth.<domain>` and in again so the new role is in your token. |
+| LibreChat does not start: `MongoServerSelectionError` or a certificate error | `kubectl -n librechat logs deploy/librechat`. Check that `30-verify-cluster.sh` shows MongoDB online, then run `61-write-secrets.sh` again (it reads the connection from OpenTofu), commit, push and deploy. |
+| The answer stops after 15 minutes | The longest request the Gateway allows (`requestTimeout` in `platform/charts/workspace/values.yaml`). |
 | A model fails in `81-verify-gateway.sh` | Ask it directly: `bash scripts/do/80-gateway.sh ask <model> "hello"` shows the provider's error. A wrong model ID or a key without access is the usual cause. |
 | Locked out of Keycloak | [Handbook, Break-glass](admin/README.md#break-glass). |
 | Keycloak not ready after 10 minutes (70) | `kubectl -n keycloak describe keycloak keycloak` and `kubectl -n keycloak logs keycloak-0`. Usually the database: check `keycloak-db`. |

@@ -1,0 +1,3 @@
+{{- /* The workspace's public address chat.<domain> and its request limits
+(platform/charts/workspace), next to LibreChat in namespace librechat. */}}
+{{- include "polyclave.localApp" (dict "root" . "name" "workspace" "namespace" "librechat" "wave" "5") }}

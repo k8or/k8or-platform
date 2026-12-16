@@ -1,4 +1,4 @@
-# Cluster stack: VPC, DOKS cluster, managed PostgreSQL and the backups bucket.
+# Cluster stack: VPC, DOKS cluster, managed PostgreSQL and MongoDB, and the backups bucket.
 # State lives in the Spaces bucket made by ../bootstrap and is encrypted before it
 # leaves your machine (it holds database passwords).
 

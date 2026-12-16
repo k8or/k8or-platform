@@ -65,15 +65,17 @@ load_env() {
   PC_NODE_MIN="${PC_NODE_MIN:-3}"
   PC_NODE_MAX="${PC_NODE_MAX:-4}"
   PC_POSTGRES_SIZE="${PC_POSTGRES_SIZE:-db-s-1vcpu-2gb}"
+  PC_MONGO_SIZE="${PC_MONGO_SIZE:-db-s-1vcpu-1gb}"
   PC_DOMAIN="${PC_DOMAIN:-polyclave.com}"
   PC_CLUSTER_SSO="${PC_CLUSTER_SSO:-off}"   # on: sign in to the cluster through Keycloak (Phase 3)
   case "$PC_CLUSTER_SSO" in on|off) : ;; *) die "PC_CLUSTER_SSO in $ENV_FILE must be on or off" ;; esac
   CLUSTER_NAME="$PC_NAME-do"
   PG_NAME="$PC_NAME-pg"
+  MONGO_NAME="$PC_NAME-mongo"
   export DIGITALOCEAN_ACCESS_TOKEN="$DIGITALOCEAN_TOKEN"   # name doctl reads
   export AWS_ACCESS_KEY_ID="$SPACES_ACCESS_KEY_ID"         # names the S3 state backend reads
   export AWS_SECRET_ACCESS_KEY="$SPACES_SECRET_ACCESS_KEY"
-  export PC_REGION PC_DOMAIN PC_CLUSTER_SSO CLUSTER_NAME PG_NAME
+  export PC_REGION PC_DOMAIN PC_CLUSTER_SSO CLUSTER_NAME PG_NAME MONGO_NAME
   mkdir -p "$PLAN_DIR"
 }
 
@@ -90,6 +92,8 @@ set_tofu_vars() {
     -var "postgres_size=$PC_POSTGRES_SIZE"
     -var "k8s_minor=$K8S_MINOR_DO"
     -var "postgres_version=$DO_POSTGRES_VERSION"
+    -var "mongo_size=$PC_MONGO_SIZE"
+    -var "mongo_version=$DO_MONGODB_VERSION"
     -var "backups_bucket=$PC_BACKUPS_BUCKET"
     -var "cluster_sso=$([ "$PC_CLUSTER_SSO" = "on" ] && echo true || echo false)"
     -var "sso_issuer_url=$([ "$PC_CLUSTER_SSO" = "on" ] && echo "https://auth.$PC_DOMAIN/realms/polyclave")"
