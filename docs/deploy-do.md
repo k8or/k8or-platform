@@ -309,6 +309,27 @@ bash scripts/do/86-verify-council-web.sh      # READ-ONLY: Phase 6.1 still passe
 
 Then the walk-through the script prints: make a folder, convene in it, move and tag records, archive one and restore it.
 
+## 16. Phase 7.1 step 1: the library service
+
+Folders, their rules, where each record sits, tags, the archive and saved briefs move out of the council service into a new internal service, the library, with its own database and its own key ([ADR 0022](../adr/0022-service-boundaries.md), [architecture](architecture.md)). The council asks the library for a folder's rules and files each new record there; the front end shows the same pages as before.
+
+```bash
+git add -A && git commit -m "Phase 7.1 step 1: library service" && git push
+#   wait for library-image (library 0.1.0), council-image (council 0.4.0) and council-web-image (council-web 0.2.2)
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/20-plan-cluster.sh            # READ-ONLY: plans the library database and its user
+bash scripts/do/21-apply-cluster.sh           # CHANGES: creates them
+bash scripts/do/61-write-secrets.sh           # CHANGES: library-env; LIBRARY_API_KEY in council-env and council-web-env
+git add platform/secrets/do && git commit -m "Library secrets" && git push
+bash scripts/do/63-grant-db-access.sh         # CHANGES: the library user's rights on its database
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: the library, then council 0.4.0 and council-web 0.2.2
+bash scripts/do/66-move-folders-to-library.sh # CHANGES the library database: copies Phase 7.0's folders, drafts and record places
+bash scripts/do/89-verify-folders.sh          # CHANGES: test folders and one one-seat run (about a cent); the exit test
+bash scripts/do/86-verify-council-web.sh      # READ-ONLY: Phase 6.1 still passes
+```
+
+Run the move (66) right after the deploy: until it has run, records made before this step are not shown in lists (a record the library does not know is shown nowhere). The move keeps ids and is safe to run again.
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:

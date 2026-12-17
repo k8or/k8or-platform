@@ -1,0 +1,79 @@
+# Architecture
+
+**Document version:** 1.0 · **Author:** Raj Mars Marni
+
+Polyclave runs on one Kubernetes cluster (DigitalOcean) with a managed PostgreSQL cluster on the private network. People reach it only over HTTPS through the Gateway; every service below the front ends is internal. Business logic lives in services of its own, each with its own database, and the front end holds no business rules ([ADR 0022](../adr/0022-service-boundaries.md)).
+
+## Services and who calls whom
+
+```mermaid
+flowchart LR
+  person["Person<br/>browser"] -->|HTTPS| gw["Gateway<br/>(public entry)"]
+  gw --> web["council-web<br/>pages, session,<br/>backend for the front end"]
+  gw --> kc["Keycloak<br/>sign-in"]
+  web -->|"LIBRARY_API_KEY"| lib["library<br/>folders, rules, places,<br/>tags, archive, saved briefs"]
+  web -->|"COUNCIL_API_KEY"| council["council<br/>runs, seats, clerk,<br/>decision records"]
+  council -->|"folder constraints<br/>file new records"| lib
+  council -->|"GATEWAY_KEY"| models["model gateway<br/>every provider call,<br/>keys, spend"]
+  models --> prov["Model providers"]
+  web -. "sign-in" .-> kc
+  lib --- dbl[("library DB")]
+  council --- dbc[("council DB")]
+  models --- dbm[("litellm DB")]
+```
+
+The catalog service (models, prices, estimates, budgets; Phase 7.1) joins this map with its own database. Phase 7.0's folders moved from the council database to the library with `scripts/do/66-move-folders-to-library.sh`.
+
+## What each service owns
+
+| Service | Owns | Database | Address | Key it accepts |
+| --- | --- | --- | --- | --- |
+| `council-web` | pages, the session, the backend for the front end; no business rules | none | `council.<domain>` (public, signed in) | session cookie |
+| `council` | runs, seats, the clerk, decision records | `council` | `council.council.svc:8000` | `COUNCIL_API_KEY` |
+| `library` | folders and their rules, where records sit, tags, archive, saved briefs | `library` | `library.library.svc:8000` | `LIBRARY_API_KEY` |
+| model gateway | every model call, app keys, monthly budgets | `litellm` | `litellm.models.svc:4000` | per-app gateway keys |
+| Keycloak | people, groups, sign-in | `keycloak` | `auth.<domain>` (public; master realm never) | n/a |
+
+Each database has its own user, granted rights on that database only (`scripts/do/63-grant-db-access.sh`). Keys and database addresses are in encrypted secrets written by `scripts/do/61-write-secrets.sh`.
+
+## A brief in a folder
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant W as council-web
+  participant L as library
+  participant C as council
+  participant G as model gateway
+  B->>W: brief + folder
+  W->>C: run (person from the session, folder)
+  C->>L: constraints for this person and folder
+  L-->>C: roles allowed, zero-retention, confidential
+  C->>G: the brief, to the allowed seats only
+  G-->>C: answers, then the clerk's summary
+  C->>C: save the record with a copy of the rules
+  C->>L: file the record (folder, tags, cost, verdict)
+  C-->>W: events as the seats answer
+  W-->>B: the run, then the record
+```
+
+## A list of records
+
+1. The front end asks the library which record ids this person sees in this view (`/v1/selection`: a folder, Unfiled, all or the archive, and a tag).
+2. It asks the council for those records' summaries (`POST /v1/runs/select`, with any search text).
+3. It asks the library where each one sits (`/v1/placements/lookup`) and shows the cards.
+
+A record the library has not been told about yet is shown nowhere. The council files any record it missed within five minutes.
+
+## Rules that hold everywhere
+
+- The person is always named by the front end from the signed-in session (`web:<username>`), never by the browser.
+- Services are reached only inside the cluster, with their own key; a key for one service is refused by another.
+- Prompt and answer text never reaches the logs; services log ids, counts, costs and times.
+- Images are ours or mirrored and pinned under `ghcr.io/polyclave`.
+
+## Document history
+
+| Version | Date | Change |
+| --- | --- | --- |
+| 1.0 | 2026-12 | First version: the services after Phase 7.1 step 1 (library service), how they call each other, a brief in a folder, a list of records. |

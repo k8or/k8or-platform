@@ -270,18 +270,20 @@ The council's own web app at `https://council.<domain>` (`apps/council-web`, [AD
 
 ## Folders
 
-Decision records live in folders (Phase 7.0, [ADR 0021](../../adr/0021-folders.md)). People make and manage their own folders at `https://council.<domain>`; the administrator's part is knowing what the rules mean.
+Decision records live in folders (Phase 7.0, [ADR 0021](../../adr/0021-folders.md)), kept by the library service in its own database since Phase 7.1 ([ADR 0022](../../adr/0022-service-boundaries.md)). People make and manage their own folders at `https://council.<domain>`; the administrator's part is knowing what the rules mean.
 
 - **Private or shared.** A private folder, and everything in it, is seen only by its owner, administrators included: there is no "see everything" role in the front end. Shared folders and Unfiled records are seen by every member.
 - **Seat rules.** A folder can allow only some seats, or **zero-retention seats only** (seats with `keeps: nothing` in `council.yaml`). Folders inside inherit the rules and can only narrow them. The council service enforces this for every brief convened in the folder and for follow-ups, and each record keeps a copy of the rules that applied. If you change a seat's `keeps` in `council.yaml`, the next run in every zero-retention folder follows the new value.
 - **Confidential.** Only the folder's owner files records in it (or below it), moves them out or makes folders inside it.
 - **Archive.** Archiving hides a folder or record; nothing is deleted. The owner restores archived folders from **Archive**.
-- **Scripts.** `84`, `85` and `86` see Unfiled records and shared folders only; `89` checks the rules with a test identity (`web:pc-exit-test`) whose private test folders no person sees.
+- **Scripts.** `84`, `85` and `86` see counts, costs and times of records, never their text; `89` checks the rules with a test identity (`web:pc-exit-test`) whose private test folders no person sees.
 
 | Task | How |
 | --- | --- |
 | Check folders and their rules | `bash scripts/do/89-verify-folders.sh` (one one-seat test run, about a cent) |
-| Someone left and owned private folders | Their records stay, unseen; the folders' rows are in `council_folders` (owner `web:<username>`). Giving them to someone else is a database change, done in a pull request with a migration note |
+| Someone left and owned private folders | Their records stay, unseen; the folders' rows are in the library database, table `folders` (owner `web:<username>`). Giving them to someone else is a database change, done in a pull request with a migration note |
+| Lists look empty after an upgrade | Records the library has not been told about are shown nowhere. Run `bash scripts/do/66-move-folders-to-library.sh` (safe to run again); new records missed while the library restarted are filed within five minutes |
+| The library is down | Briefs in folders are refused until it is back; briefs to Unfiled still run. `kubectl -n library get pods`, `kubectl -n library logs deploy/library` |
 
 ## Changing the sign-in settings
 
@@ -308,3 +310,4 @@ Accounts, group membership and credentials are not in the file (apart from the f
 | 1.8 | 2026-12 | Phase 6.2: the deployment console moved to `deploy.<domain>`; signing in with a passkey alone; signing out everywhere to `app.<domain>/signed-out`; the cluster console's sign-in at the Gateway and its Polyclave look. |
 | 1.9 | 2026-12 | Phase 6.3: addresses that do not exist (the wildcard record and the not-found page); the front door's session-cookie check. |
 | 1.10 | 2026-12 | Phase 7.0: folders, tags and archive for decision records; who sees what; seat rules and zero-retention folders. |
+| 1.11 | 2026-12 | Phase 7.1 step 1: folders kept by the library service in its own database; empty lists after an upgrade; the library down. |
