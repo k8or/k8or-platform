@@ -1,14 +1,17 @@
-/* Polyclave theme for the Argo CD sign-in page and banner (Argo CD 3.6, ui.cssurl).
+/* Polyclave theme for the Argo CD sign-in page (Argo CD 3.6, ui.cssurl). Since Phase 6.3 only
+   the login page changes: the console's working pages keep their own type and have no banner,
+   because this file loads after the console first draws and anything it changed there was
+   redrawn, a visible flicker.
    Loaded by Argo CD from https://app.<domain>/theme/argocd.css?v=N (bump N in
    platform/apps/templates/argocd.yaml when this file changes, so browsers fetch it again).
    Argo CD's own stylesheet loads after this one, so the rules here use "html body" and
    !important to win. Only colors, type, layout and text change: Argo CD's page and its
    "Log in via Polyclave" button work as before. Since Phase 6.2 the Gateway sends /login straight
    to sign-in, so this page shows only if the console itself routes there. */
-@font-face{font-family:"Geist";src:url("fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:"Geist Mono";src:url("fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist";src:url("fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-display:fallback}
+@font-face{font-family:"Geist Mono";src:url("fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-display:fallback}
 
-html body,html body button,html body input,html body select,html body textarea{font-family:"Geist",system-ui,sans-serif}
+html body .login,html body .login button,html body .login input{font-family:"Geist",system-ui,sans-serif}
 
 /* the page: Polyclave panel on the left, sign-in card on the right */
 html body .login{display:flex!important;min-height:100vh;background:#f6f7fc!important}
@@ -35,7 +38,3 @@ html body .login .login__footer img{display:none!important}
   html body .login{flex-direction:column}
   html body .login .login__box{flex:1 1 auto;min-height:0;min-width:0;padding:32px 16px!important}
 }
-
-/* the banner (ui.bannercontent), shown once signed in */
-html body .ui-banner{background:#13294a!important;color:#e8f1fd!important;font-family:"Geist",system-ui,sans-serif}
-html body .ui-banner a{color:#6aa8ff!important}

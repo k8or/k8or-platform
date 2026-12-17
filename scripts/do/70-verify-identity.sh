@@ -145,7 +145,7 @@ curl -s --max-time 10 "https://$AUTH/realms/polyclave/protocol/openid-connect/au
   && ok "sign-in pages use the Polyclave theme" \
   || fail "sign-in pages do not load the Polyclave theme (realm loginTheme, keycloak-theme ConfigMap)"
 case "$(kubectl -n argocd get configmap argocd-cm -o jsonpath='{.data.ui\.cssurl}')" in "https://$APP/theme/argocd.css"*) true ;; *) false ;; esac \
-  && ok "Argo CD uses the Polyclave theme and banner" || fail "Argo CD ui.cssurl not set"
+  && ok "Argo CD uses the Polyclave theme" || fail "Argo CD ui.cssurl not set"
 
 say "Cluster console"
 # 200 before Phase 6.2; since then the Gateway sends a visitor without a session to sign-in (302)

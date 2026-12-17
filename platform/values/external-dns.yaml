@@ -13,3 +13,7 @@ annotationFilter: polyclave.com/dns=true
 policy: upsert-only
 registry: txt
 txtPrefix: extdns-
+# The wildcard record *.<domain> (Phase 6.3, platform/charts/hello any-address.yaml) gets its
+# ownership TXT record at "extdns-wildcard.<domain>", since "*" is not allowed inside a name.
+extraArgs:
+  - --txt-wildcard-replacement=wildcard
