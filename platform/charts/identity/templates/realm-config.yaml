@@ -196,6 +196,28 @@ data:
           pkce.code.challenge.method: S256
           post.logout.redirect.uris: {{ printf "https://chat.%s/*" .Values.domain }}
 
+      # The council front end at council.<domain> (Phase 6.1). Confidential client with PKCE; the
+      # app keeps a signed session cookie and checks the realm role workspace-user itself.
+      - clientId: council-web
+        name: Council
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        clientAuthenticatorType: client-secret
+        secret: "$(env:COUNCIL_WEB_CLIENT_SECRET)"
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        implicitFlowEnabled: false
+        serviceAccountsEnabled: false
+        rootUrl: {{ printf "https://council.%s" .Values.domain }}
+        redirectUris:
+          - {{ printf "https://council.%s/callback" .Values.domain }}
+        webOrigins:
+          - {{ printf "https://council.%s" .Values.domain }}
+        attributes:
+          pkce.code.challenge.method: S256
+          post.logout.redirect.uris: {{ printf "https://council.%s/signed-out" .Values.domain }}
+
     # Sign-in: password, then a passkey or security key for platform admins,
     # or an authenticator code for other users who have set one up.
     browserFlow: polyclave browser
@@ -339,6 +361,11 @@ spec:
                 secretKeyRef:
                   name: keycloak-realm
                   key: librechat-client-secret
+            - name: COUNCIL_WEB_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-realm
+                  key: council-web-client-secret
             - name: ADMIN_FIRST_PASSWORD
               valueFrom:
                 secretKeyRef:

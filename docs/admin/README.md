@@ -1,6 +1,6 @@
 # Administrator handbook
 
-**Document version:** 1.6 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
+**Document version:** 1.7 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
 
 How people sign in to Polyclave, and every procedure an administrator follows: enrolling a passkey, adding and removing administrators, recovering from a lockout, rotating the emergency password and reviewing the records. Read it once before you become an administrator, and keep it at hand.
 
@@ -12,6 +12,7 @@ Everything is reached over the internet at `https://<name>.<your domain>`. Nothi
 
 | Address | What it is | Who signs in, and how |
 | --- | --- | --- |
+| `https://council.<domain>` | The council: convene it, watch the seats, read decision records | People with the realm role `workspace-user`, through Keycloak |
 | `https://chat.<domain>` | The research workspace (LibreChat) | People with the realm role `workspace-user` (groups `workspace-users` and `platform-admins`), through Keycloak |
 | `https://auth.<domain>/realms/polyclave/account` | Your own account: password, passkeys, sessions | Every user |
 | `https://auth.<domain>/admin/polyclave/console/` | The admin console for the polyclave realm | Members of `platform-admins` |
@@ -229,6 +230,21 @@ The council service sends one brief to all seven seats at once, each answering f
 
 If the council key leaks: `ROTATE=council-env.COUNCIL_API_KEY bash scripts/do/61-write-secrets.sh`, commit, push, deploy (both apps get the new key). For its gateway key: `80-gateway.sh revoke council`, then `ROTATE=council-env.GATEWAY_KEY` the same way, deploy, and run `82-gateway-keys.sh`.
 
+## Council front end
+
+The council's own web app at `https://council.<domain>` (`apps/council-web`, [ADR 0018](../../adr/0018-council-front-end.md)). Who may sign in is the same as for the workspace: the realm role `workspace-user`. A sign-in lasts 8 hours (`sessionHours` in `platform/charts/council-web/values.yaml`); signing out also ends the Keycloak session.
+
+- **What people see:** every member sees every decision record. Records cannot be deleted from the front end.
+- **Keys:** the front end holds the council key (`COUNCIL_API_KEY`, the same as the workspace's) and its own Keycloak client secret, both in `council-web-env`; the browser holds only a signed session cookie.
+- **Limits:** 20 sign-in requests and 600 requests a minute per visitor, at the Gateway; the council's own limits (two runs at once, monthly key limit) apply behind it.
+
+| Task | How |
+| --- | --- |
+| Let someone use it | The same as the workspace: group `workspace-users` ([Workspace](#workspace)) |
+| Sign everyone out of the front end | `ROTATE=council-web-env.SESSION_SECRET bash scripts/do/61-write-secrets.sh`, commit, push, deploy |
+| Publish a change to it | Change `apps/council-web`, bump `apps/council-web/VERSION` and the image tag in `platform/charts/council-web/values.yaml`, push; CI tests, builds and publishes it |
+| Check it | `bash scripts/do/86-verify-council-web.sh` |
+
 ## Changing the sign-in settings
 
 The realm is applied from `realm-config.yaml` after every Argo CD sync, by the job `realm-config` in the `keycloak` namespace. A setting changed in the admin console that is also in that file is put back at the next sync. To change sign-in:
@@ -250,3 +266,4 @@ Accounts, group membership and credentials are not in the file (apart from the f
 | 1.4 | 2026-12 | Model gateway: commands, app keys and budgets, provider keys. |
 | 1.5 | 2026-12 | Workspace (LibreChat at `chat.<domain>`): who may use it, the group `workspace-users`, its gateway key, its database. |
 | 1.6 | 2026-12 | Council service: roles, decision records, keys, confidential material; app keys registered by `82-gateway-keys.sh`. |
+| 1.7 | 2026-12 | Council front end at `council.<domain>`: who may sign in, sessions, keys, limits. |
