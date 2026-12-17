@@ -37,6 +37,13 @@ h1,h2,h3{font-weight:600;letter-spacing:-.02em;margin:0}
 .pc-eyebrow{font:500 13px/1 var(--pc-mono);color:var(--pc-night-acc);margin-bottom:18px}
 .pc-hero h1{font-size:clamp(34px,5vw,52px);line-height:1.08;max-width:22ch}
 .pc-hero p{margin:20px 0 0;max-width:62ch;font-size:18px;color:var(--pc-night-mute)}
+/* the About page's hero: text on the left, the Polyclave mark on the right, its seats turning */
+.pc-hero-split{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:48px}
+.pc-orbit{width:300px;height:300px;flex:none}
+.pc-orbit-seats{transform-origin:200px 200px;animation:pc-orbit 40s linear infinite}
+@keyframes pc-orbit{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.pc-orbit-seats{animation:none}}
+@media (max-width:860px){.pc-hero-split{grid-template-columns:1fr}.pc-orbit{display:none}}
 
 /* header navigation: the same pills as the council */
 .pc-pills{display:flex;gap:6px;flex-wrap:wrap;align-items:center}

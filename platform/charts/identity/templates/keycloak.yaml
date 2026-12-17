@@ -68,7 +68,9 @@ spec:
               name: keycloak-theme
               items:
                 - {key: theme.properties, path: theme.properties}
-                - {key: polyclave.css, path: resources/css/polyclave.css}
-                - {key: polyclave.js, path: resources/js/polyclave.js}
+                # the file names carry the theme's version (themeVersion in values.yaml): browsers
+                # keep Keycloak's theme files for 30 days, so a new name is how a change reaches them
+                - {key: polyclave.css, path: {{ printf "resources/css/polyclave-%s.css" .Values.themeVersion }}}
+                - {key: polyclave.js, path: {{ printf "resources/js/polyclave-%s.js" .Values.themeVersion }}}
                 - {key: template.ftl, path: template.ftl}
                 - {key: messages_en.properties, path: messages/messages_en.properties}

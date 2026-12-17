@@ -169,7 +169,7 @@
             <#assign pcHost = msg(pcHostKey)>
             <#if pcHost != pcHostKey>
               <div class="pc-dest">
-                <img class="pc-dest-mark" src="${msg("pcThemeUrl")}/logo.svg" alt="" width="26" height="26">
+                <span class="pc-dest-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 12h12M12 6l6 6-6 6" fill="none" stroke="#6aa8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
                 <span class="pc-dest-text">
                   <span class="pc-dest-label">${msg("pcContinuingTo")}</span>
                   <span class="pc-dest-name">${advancedMsg(client.name!client.clientId)}</span>

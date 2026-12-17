@@ -141,7 +141,7 @@ curl -s --max-time 10 "https://$AUTH/no-such-page" | grep -q 'pc-404' \
   || fail "https://$AUTH/no-such-page does not show the Polyclave not-found page"
 # the sign-in page itself, opened the way Argo CD opens it (the account page only reaches it
 # through JavaScript)
-curl -s --max-time 10 "https://$AUTH/realms/polyclave/protocol/openid-connect/auth?client_id=argocd&response_type=code&scope=openid&redirect_uri=https%3A%2F%2F$ARGO%2Fauth%2Fcallback" | grep -q 'polyclave.css' \
+curl -s --max-time 10 "https://$AUTH/realms/polyclave/protocol/openid-connect/auth?client_id=argocd&response_type=code&scope=openid&redirect_uri=https%3A%2F%2F$ARGO%2Fauth%2Fcallback" | grep -q 'css/polyclave' \
   && ok "sign-in pages use the Polyclave theme" \
   || fail "sign-in pages do not load the Polyclave theme (realm loginTheme, keycloak-theme ConfigMap)"
 case "$(kubectl -n argocd get configmap argocd-cm -o jsonpath='{.data.ui\.cssurl}')" in "https://$APP/theme/argocd.css"*) true ;; *) false ;; esac \

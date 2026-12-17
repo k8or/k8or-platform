@@ -55,7 +55,7 @@ signin() { curl -sS --max-time 15 "$AUTH/realms/polyclave/protocol/openid-connec
 first="$(signin council-web "https://council.$D/callback")"
 grep -q 'class="pc-panel"' <<<"$first" && ok "sign-in page has the Polyclave panel" || fail "sign-in page has no Polyclave panel (keycloak-theme template.ftl)"
 grep -q 'authenticateWebAuthnButton' <<<"$first" && ok "sign-in page offers a passkey first" || fail "no passkey button on the sign-in page (passkeys not enabled?)"
-grep -q 'js/polyclave.js' <<<"$first" && ok "the passkey waiting state is loaded" || fail "theme script js/polyclave.js not loaded"
+grep -q 'js/polyclave-' <<<"$first" && ok "the passkey waiting state is loaded" || fail "theme script js/polyclave-<version>.js not loaded"
 for pair in "council-web https://council.$D/callback council.$D" \
             "librechat https://chat.$D/oauth/openid/callback chat.$D" \
             "argocd https://deploy.$D/auth/callback deploy.$D" \

@@ -5,6 +5,8 @@ sign-in screen (password, passkey, errors) keeps working. Phase 6.2 (ADR 0019):
   continues to, and the security status); files/theme/template.ftl
 - polyclave.css: colors, type, layout, and the passkey first
 - polyclave.js: the "waiting for your passkey" state; files/theme/polyclave.js
+Both are served under names that carry themeVersion (values.yaml): change it whenever the CSS
+or the script changes, or browsers keep the old files for up to 30 days.
 - messages_en.properties: our wording and the address of each app, by Keycloak client
 Fonts, the logo and the background come from the shared theme at app.<domain>/theme/
 (platform/charts/hello). Mounted into the Keycloak pod by templates/keycloak.yaml; the realm
@@ -20,8 +22,8 @@ data:
   theme.properties: |
     parent=keycloak.v2
     import=common/keycloak
-    styles=css/styles.css css/polyclave.css
-    scripts=js/polyclave.js
+    styles=css/styles.css css/polyclave-{{ .Values.themeVersion }}.css
+    scripts=js/polyclave-{{ .Values.themeVersion }}.js
     darkMode=false
   template.ftl: |
 {{ .Files.Get "files/theme/template.ftl" | indent 4 }}
@@ -76,7 +78,7 @@ data:
     .pc-eyebrow{margin:0 0 18px;font:500 13px/1 var(--pc-mono);color:#6aa8ff}
     .pc-title{margin:0;font-size:clamp(32px,3.4vw,46px);font-weight:600;line-height:1.08;letter-spacing:-.025em;color:#e8eaf3}
     .pc-dest{margin-top:32px;display:flex;align-items:center;gap:16px;padding:18px 20px;border:1px solid #263049;background:#121726;border-radius:14px}
-    .pc-dest-mark{width:44px;height:44px;padding:9px;border-radius:12px;border:1px solid #263049;background:#161b28;box-sizing:border-box}
+    .pc-dest-mark{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border-radius:12px;border:1px solid #263049;background:#161b28;box-sizing:border-box}
     .pc-dest-text{display:flex;flex-direction:column;gap:5px;min-width:0}
     .pc-dest-label{font:500 12px/1 var(--pc-mono);color:#9ba3b8}
     .pc-dest-name{font-size:18px;font-weight:600;color:#e8eaf3}

@@ -17,6 +17,10 @@ db:
 
 realm: polyclave
 
+# Version in the names of the sign-in theme's CSS and script files (templates/theme.yaml).
+# Change it whenever either file changes: browsers keep Keycloak's theme files for 30 days.
+themeVersion: "6-2-1"
+
 # The first platform administrator. Created once with a one-time password (secret keycloak-realm);
 # must then set a new password and register a passkey or security key. See docs/admin/README.md.
 admin:
