@@ -1,6 +1,6 @@
 # Administrator handbook
 
-**Document version:** 1.9 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
+**Document version:** 1.10 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
 
 How people sign in to Polyclave, and every procedure an administrator follows: enrolling a passkey, adding and removing administrators, recovering from a lockout, rotating the emergency password and reviewing the records. Read it once before you become an administrator, and keep it at hand.
 
@@ -241,7 +241,7 @@ The council service sends one brief to all seven seats at once, each answering f
 - **Roles, the clerk's instructions and limits** are in `platform/charts/council/files/council.yaml`. Change them in a pull request; the service restarts with the new file when it is deployed.
 - **Decision records:** every run is kept in the `council` database on the managed PostgreSQL (table `council_runs`): the brief, each seat's answer with model, tokens, cost and time, and the summary. The service's logs hold ids, counts, costs and timings only.
 - **Keys:** the workspace presents `COUNCIL_API_KEY` (in both apps' secrets); the council calls the gateway with its own key `council` (`appKeys` in `platform/charts/models/values.yaml`).
-- **Confidential material** may go only to seats whose provider keeps nothing (`dataTerms: zero-retention`, [ADR 0016](../../adr/0016-provider-data-terms.md)). The general council uses all seven seats, so do not put confidential material in it.
+- **Confidential material** may go only to seats whose provider keeps nothing (`dataTerms: zero-retention`, [ADR 0016](../../adr/0016-provider-data-terms.md)). The general council uses all seven seats, so put confidential material only in a folder with **Zero-retention seats only** ticked ([Folders](#folders)).
 
 | Task | How |
 | --- | --- |
@@ -257,7 +257,7 @@ If the council key leaks: `ROTATE=council-env.COUNCIL_API_KEY bash scripts/do/61
 
 The council's own web app at `https://council.<domain>` (`apps/council-web`, [ADR 0018](../../adr/0018-council-front-end.md)). Who may sign in is the same as for the workspace: the realm role `workspace-user`. A sign-in lasts 8 hours (`sessionHours` in `platform/charts/council-web/values.yaml`); signing out also ends the Keycloak session.
 
-- **What people see:** every member sees every decision record. Records cannot be deleted from the front end.
+- **What people see:** every member sees Unfiled records and shared folders; a private folder and its records only its owner sees ([Folders](#folders)). Records cannot be deleted from the front end; they can be archived and restored.
 - **Keys:** the front end holds the council key (`COUNCIL_API_KEY`, the same as the workspace's) and its own Keycloak client secret, both in `council-web-env`; the browser holds only a signed session cookie.
 - **Limits:** 20 sign-in requests and 600 requests a minute per visitor, at the Gateway; the council's own limits (two runs at once, monthly key limit) apply behind it.
 
@@ -267,6 +267,21 @@ The council's own web app at `https://council.<domain>` (`apps/council-web`, [AD
 | Sign everyone out of the front end | `ROTATE=council-web-env.SESSION_SECRET bash scripts/do/61-write-secrets.sh`, commit, push, deploy |
 | Publish a change to it | Change `apps/council-web`, bump `apps/council-web/VERSION` and the image tag in `platform/charts/council-web/values.yaml`, push; CI tests, builds and publishes it |
 | Check it | `bash scripts/do/86-verify-council-web.sh` |
+
+## Folders
+
+Decision records live in folders (Phase 7.0, [ADR 0021](../../adr/0021-folders.md)). People make and manage their own folders at `https://council.<domain>`; the administrator's part is knowing what the rules mean.
+
+- **Private or shared.** A private folder, and everything in it, is seen only by its owner, administrators included: there is no "see everything" role in the front end. Shared folders and Unfiled records are seen by every member.
+- **Seat rules.** A folder can allow only some seats, or **zero-retention seats only** (seats with `keeps: nothing` in `council.yaml`). Folders inside inherit the rules and can only narrow them. The council service enforces this for every brief convened in the folder and for follow-ups, and each record keeps a copy of the rules that applied. If you change a seat's `keeps` in `council.yaml`, the next run in every zero-retention folder follows the new value.
+- **Confidential.** Only the folder's owner files records in it (or below it), moves them out or makes folders inside it.
+- **Archive.** Archiving hides a folder or record; nothing is deleted. The owner restores archived folders from **Archive**.
+- **Scripts.** `84`, `85` and `86` see Unfiled records and shared folders only; `89` checks the rules with a test identity (`web:pc-exit-test`) whose private test folders no person sees.
+
+| Task | How |
+| --- | --- |
+| Check folders and their rules | `bash scripts/do/89-verify-folders.sh` (one one-seat test run, about a cent) |
+| Someone left and owned private folders | Their records stay, unseen; the folders' rows are in `council_folders` (owner `web:<username>`). Giving them to someone else is a database change, done in a pull request with a migration note |
 
 ## Changing the sign-in settings
 
@@ -292,3 +307,4 @@ Accounts, group membership and credentials are not in the file (apart from the f
 | 1.7 | 2026-12 | Council front end at `council.<domain>`: who may sign in, sessions, keys, limits. |
 | 1.8 | 2026-12 | Phase 6.2: the deployment console moved to `deploy.<domain>`; signing in with a passkey alone; signing out everywhere to `app.<domain>/signed-out`; the cluster console's sign-in at the Gateway and its Polyclave look. |
 | 1.9 | 2026-12 | Phase 6.3: addresses that do not exist (the wildcard record and the not-found page); the front door's session-cookie check. |
+| 1.10 | 2026-12 | Phase 7.0: folders, tags and archive for decision records; who sees what; seat rules and zero-retention folders. |

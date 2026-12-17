@@ -294,6 +294,21 @@ bash scripts/do/87-verify-public-pages.sh     # READ-ONLY: Phase 6.2 still passe
 
 The wildcard DNS record can take a few minutes to appear. Names with their own record (the apps, `www`, mail) are not affected.
 
+## 15. Phase 7.0: folders, tags and archive
+
+Decision records go into folders: private or shared, nested, with tags and an archive where nothing is deleted. A folder can allow only some seats, or zero-retention seats only, and the council service enforces that for every brief and follow-up convened in it ([ADR 0021](../adr/0021-folders.md)). The council service makes its new tables on start; existing records start in Unfiled.
+
+```bash
+git add -A && git commit -m "Phase 7.0: folders, tags and archive" && git push
+#   wait for the council-image workflow (council 0.3.0) and the council-web-image workflow (council-web 0.2.0)
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster; the council service adds its tables
+bash scripts/do/89-verify-folders.sh          # CHANGES: test folders and one one-seat run (about a cent); the exit test
+bash scripts/do/86-verify-council-web.sh      # READ-ONLY: Phase 6.1 still passes
+```
+
+Then the walk-through the script prints: make a folder, convene in it, move and tag records, archive one and restore it.
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:

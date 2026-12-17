@@ -22,3 +22,4 @@ Each significant decision, with its context, the choice made and its consequence
 - [0018 The council front end](0018-council-front-end.md)
 - [0019 One sign-in and one look for every public address](0019-one-sign-in-one-look.md)
 - [0020 Every address behaves well](0020-every-address-behaves.md)
+- [0021 Folders, tags and archive for decision records](0021-folders.md)
