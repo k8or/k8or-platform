@@ -17,7 +17,7 @@ configs:
       clientSecret: $argocd-oidc:clientSecret
       requestedScopes: ["openid", "profile", "email"]
       logoutURL: https://auth.%s/realms/polyclave/protocol/openid-connect/logout?id_token_hint={{token}}&post_logout_redirect_uri=https%%3A%%2F%%2Fapp.%s%%2Fsigned-out
-    ui.cssurl: https://app.%s/theme/argocd.css?v=3
+    ui.cssurl: https://app.%s/theme/argocd.css?v=4
     ui.bannercontent: "Polyclave deployment console. Sign-in is for administrators. About this platform:"
     ui.bannerurl: https://app.%s/
     ui.bannerpermanent: "true"

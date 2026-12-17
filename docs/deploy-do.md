@@ -279,6 +279,21 @@ bash scripts/do/70-verify-identity.sh         # READ-ONLY: Phase 3 still passes 
 
 Then add a passkey for signing in on your account page (administrator handbook, "Sign in with a passkey alone").
 
+## 14. Phase 6.3: every address behaves well
+
+No app draws its own screen before sign-in any more: the Gateway sends a page request without the app's session cookie straight to sign-in (workspace and deployment console). Pages fetch their fonts with the page. Any made-up address under your domain shows the Polyclave "not found" page through one wildcard DNS record, and unknown pages of the council do too ([ADR 0020](../adr/0020-every-address-behaves.md)).
+
+```bash
+git add -A && git commit -m "Phase 6.3: every address behaves well" && git push
+#   wait for the council-web-image workflow (council-web 0.1.2: its not-found page)
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster; external-dns adds *.<domain>
+bash scripts/do/88-verify-smooth.sh           # READ-ONLY: the exit test, then the walk-through
+bash scripts/do/87-verify-public-pages.sh     # READ-ONLY: Phase 6.2 still passes
+```
+
+The wildcard DNS record can take a few minutes to appear. Names with their own record (the apps, `www`, mail) are not affected.
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:

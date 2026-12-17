@@ -5,8 +5,8 @@
    !important to win. Only colors, type, layout and text change: Argo CD's page and its
    "Log in via Polyclave" button work as before. Since Phase 6.2 the Gateway sends /login straight
    to sign-in, so this page shows only if the console itself routes there. */
-@font-face{font-family:"Geist";src:url("fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:"Geist Mono";src:url("fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist";src:url("fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-display:fallback}
+@font-face{font-family:"Geist Mono";src:url("fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-display:fallback}
 
 html body,html body button,html body input,html body select,html body textarea{font-family:"Geist",system-ui,sans-serif}
 

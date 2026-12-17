@@ -3,8 +3,8 @@
    page, the "not found" pages, and (through its own copies of these values) the Keycloak and
    Argo CD sign-in pages. Fonts: Geist and Geist Mono, SIL Open Font License (fonts/OFL.txt),
    served from here, never from a font CDN. */
-@font-face{font-family:"Geist";src:url("fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
-@font-face{font-family:"Geist Mono";src:url("fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}
+@font-face{font-family:"Geist";src:url("fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:fallback}
+@font-face{font-family:"Geist Mono";src:url("fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-style:normal;font-display:fallback}
 
 :root{
   --pc-bg:#f6f7fc; --pc-ink:#10131c; --pc-mute:#566074; --pc-panel:#ffffff; --pc-line:#dde1ee;
@@ -41,6 +41,8 @@ h1,h2,h3{font-weight:600;letter-spacing:-.02em;margin:0}
 .pc-hero-split{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:48px}
 .pc-orbit{width:300px;height:300px;flex:none}
 .pc-404 .pc-orbit{width:340px;height:340px}
+.pc-404 .pc-hero-split{grid-template-columns:auto auto;justify-content:start;column-gap:96px}
+@media (max-width:860px){.pc-404 .pc-hero-split{grid-template-columns:1fr}}
 .pc-orbit-seats{transform-origin:200px 200px;animation:pc-orbit 40s linear infinite}
 @keyframes pc-orbit{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.pc-orbit-seats{animation:none}}

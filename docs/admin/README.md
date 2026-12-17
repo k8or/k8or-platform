@@ -1,6 +1,6 @@
 # Administrator handbook
 
-**Document version:** 1.8 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
+**Document version:** 1.9 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
 
 How people sign in to Polyclave, and every procedure an administrator follows: enrolling a passkey, adding and removing administrators, recovering from a lockout, rotating the emergency password and reviewing the records. Read it once before you become an administrator, and keep it at hand.
 
@@ -59,6 +59,14 @@ Since Phase 6.2 the sign-in page offers **Sign in with a passkey** first. A pass
 3. Sign out (for example at `https://kube.<domain>/logout`), open any app, and choose **Sign in with a passkey**.
 
 The password and second-factor path stays: signing in with a password still requires your passkey or security key as the second step. Lost passkey: as for a lost key below, delete it from the person's credentials.
+
+## Addresses that do not exist
+
+Any name under the domain without a route of its own (for example `jack.<domain>`) shows the Polyclave "not found" page, with a 404 status, through the wildcard DNS record `*.<domain>` (Phase 6.3). It never repeats what was typed and is not indexed. To publish a new address, add its route with the annotation `polyclave.com/dns: "true"` as usual: its own DNS record and route win over the wildcard. Two-level names (`a.b.<domain>`) are not covered by the certificate.
+
+## The front door
+
+The workspace and the deployment console never draw their own screen before sign-in: the Gateway sends a page request without the app's session cookie straight to sign-in (`platform/charts/workspace/templates/route.yaml`, `platform/charts/gateway/templates/consoles.yaml`). If an upgrade of either app renames its session cookie (`refreshToken`, `argocd.token`), its pages would loop through sign-in: update the cookie name there; `88-verify-smooth.sh` checks it.
 
 ## Signing out
 
@@ -283,3 +291,4 @@ Accounts, group membership and credentials are not in the file (apart from the f
 | 1.6 | 2026-12 | Council service: roles, decision records, keys, confidential material; app keys registered by `82-gateway-keys.sh`. |
 | 1.7 | 2026-12 | Council front end at `council.<domain>`: who may sign in, sessions, keys, limits. |
 | 1.8 | 2026-12 | Phase 6.2: the deployment console moved to `deploy.<domain>`; signing in with a passkey alone; signing out everywhere to `app.<domain>/signed-out`; the cluster console's sign-in at the Gateway and its Polyclave look. |
+| 1.9 | 2026-12 | Phase 6.3: addresses that do not exist (the wildcard record and the not-found page); the front door's session-cookie check. |

@@ -18,6 +18,8 @@ data:
     <title>About this platform · Polyclave</title>
     <meta name="description" content="The live Polyclave platform: what runs at each public address and who can sign in.">
     <link rel="icon" href="/theme/logo.svg" type="image/svg+xml">
+    <link rel="preload" href="/theme/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/theme/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/theme/polyclave.css">
     </head>
     <body>
@@ -105,6 +107,8 @@ data:
     <meta name="robots" content="noindex">
     <title>Signed out · Polyclave</title>
     <link rel="icon" href="/theme/logo.svg" type="image/svg+xml">
+    <link rel="preload" href="/theme/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/theme/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/theme/polyclave.css">
     </head>
     <body>
@@ -164,6 +168,13 @@ data:
   nginx.conf: |
     # Static files only. /theme/ is shared with the other hosts (sign-in, consoles), so it allows
     # cross-origin reads; everything is public and read-only.
+    # Any other address under {{ $d }} (Phase 6.3, the route "any-address") reaches this server
+    # too: every page there is the "not found" page, with a 404 status. The page never repeats
+    # the address or path that was asked for.
+    map $host $pc_other_address {
+      default 1;
+      "app.{{ $d }}" 0;
+    }
     server {
       listen 8080;
       server_name _;
@@ -172,10 +183,22 @@ data:
       add_header X-Content-Type-Options nosniff always;
       add_header Referrer-Policy strict-origin-when-cross-origin always;
       location / {
+        if ($pc_other_address) {
+          return 404;
+        }
         try_files $uri $uri/ =404;
+      }
+      # for the readiness check, whatever address it uses
+      location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
       }
       # where every app sends people after signing out (Keycloak post-logout redirect)
       location = /signed-out {
+        if ($pc_other_address) {
+          return 404;
+        }
         add_header Cache-Control "no-store" always;
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
@@ -195,6 +218,10 @@ data:
       error_page 404 /404.html;
       location = /404.html {
         internal;
+        add_header Cache-Control "no-store" always;
+        add_header X-Robots-Tag "noindex" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
       }
     }
 binaryData:

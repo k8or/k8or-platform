@@ -44,6 +44,10 @@
         </#list>
     </#if>
     <title>${title!}</title>
+    <#-- Polyclave (Phase 6.3): fetch the fonts with the page, so the text is drawn once in its own type -->
+    <link rel="preconnect" href="${msg("pcAppUrl")}" crossorigin>
+    <link rel="preload" href="${msg("pcThemeUrl")}/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="${msg("pcThemeUrl")}/fonts/GeistMono-Variable.woff2" as="font" type="font/woff2" crossorigin>
     <#if themeResources?? && themeResources.favicons?has_content>
         <@themeResourceTags.renderFavicons themeResources.favicons url.resourcesPath />
     <#else>
