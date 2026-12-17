@@ -2,4 +2,4 @@ apiVersion: v2
 name: polyclave-cluster-console
 description: The front door and the Polyclave look of the cluster console at kube.<domain> (Headlamp, platform/values/headlamp.yaml).
 type: application
-version: 0.1.0
+version: 0.1.1

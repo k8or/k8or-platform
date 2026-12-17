@@ -40,6 +40,7 @@ h1,h2,h3{font-weight:600;letter-spacing:-.02em;margin:0}
 /* the About page's hero: text on the left, the Polyclave mark on the right, its seats turning */
 .pc-hero-split{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:48px}
 .pc-orbit{width:300px;height:300px;flex:none}
+.pc-404 .pc-orbit{width:340px;height:340px}
 .pc-orbit-seats{transform-origin:200px 200px;animation:pc-orbit 40s linear infinite}
 @keyframes pc-orbit{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.pc-orbit-seats{animation:none}}

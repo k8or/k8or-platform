@@ -22,6 +22,10 @@ config:
     clientID: kubernetes         # the Keycloak client the cluster trusts (DigitalOcean cluster sign-in)
     scopes: "profile,email"
     usePKCE: true                # public client: no client secret anywhere
+    # Never show the console's own "Authentication" chooser (Phase 6.2): the console checks the
+    # sign-in the Gateway handed it and goes straight in; only if the cluster refused it would
+    # it start its own Keycloak sign-in, which reuses the Keycloak session without a prompt.
+    autoLogin: true
 
 # The Polyclave look: the plugin in ConfigMap cluster-console-plugin (platform/charts/cluster-console),
 # mounted as one folder in the plugins directory (config.pluginsDir, /headlamp/plugins).

@@ -42,7 +42,8 @@
     var small = props && props.logoType === "small";
     return React.createElement(
       "span",
-      { style: { display: "inline-flex", alignItems: "center", gap: "10px", color: "#e8eaf3", fontWeight: 600, fontSize: "17px", letterSpacing: "-0.01em" } },
+      // the name takes the color of where the logo sits (dark top bar, or the light sign-in screens)
+      { style: { display: "inline-flex", alignItems: "center", gap: "10px", color: "inherit", fontWeight: 600, fontSize: "17px", letterSpacing: "-0.01em" } },
       React.createElement("img", { src: theme + "/logo.svg", alt: "", width: 26, height: 26 }),
       small ? null : "Polyclave"
     );

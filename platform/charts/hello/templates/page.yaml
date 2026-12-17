@@ -110,6 +110,7 @@ data:
     <body>
     <div class="pc-404 pc-out">
       <a class="pc-brand" href="/"><img src="/theme/logo.svg" alt="">Polyclave</a>
+      <div class="pc-hero-split">
       <div>
         <div class="pc-code">signed out</div>
         <h1>You are signed out of Polyclave</h1>
@@ -120,6 +121,20 @@ data:
           <a href="https://deploy.{{ $d }}">Deployment console</a>
           <a href="https://kube.{{ $d }}">Cluster console</a>
         </nav>
+      </div>
+      <svg class="pc-orbit" viewBox="0 0 400 400" aria-hidden="true">
+        <circle cx="200" cy="200" r="170" fill="none" stroke="#1d2333" stroke-width="1"/>
+        <circle cx="200" cy="200" r="132" fill="none" stroke="#263049" stroke-width="1.5" stroke-dasharray="2 10"/>
+        <g class="pc-orbit-seats">
+          <circle cx="200" cy="68" r="26" fill="#2F80ED"/>
+          <circle cx="325.5" cy="159.2" r="26" fill="#6E56CF"/>
+          <circle cx="277.6" cy="306.8" r="26" fill="#E5484D"/>
+          <circle cx="122.4" cy="306.8" r="26" fill="#F5B700"/>
+          <circle cx="74.5" cy="159.2" r="26" fill="#0FA3B1"/>
+        </g>
+        <circle cx="200" cy="200" r="46" fill="#178A4A"/>
+        <path d="M184 201l12 13 22-26" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
       </div>
       <nav aria-label="Where to go">
         <a href="/">About this platform</a>

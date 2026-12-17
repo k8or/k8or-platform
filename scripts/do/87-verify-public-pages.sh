@@ -129,6 +129,8 @@ acc="$(kubectl -n headlamp get securitypolicy cluster-console-sign-in -o json 2>
   | jq -r '[.status.ancestors[]?.conditions[]? | select(.type=="Accepted") | .status] | first // empty')"
 [ "$acc" = "True" ] && ok "front-door policy accepted by the Gateway" || fail "SecurityPolicy cluster-console-sign-in not accepted (${acc:-no status})"
 kubectl -n headlamp get secret cluster-console-oidc >/dev/null 2>&1 && ok "front-door client secret decrypted in the cluster" || fail "secret headlamp/cluster-console-oidc missing"
+kubectl -n headlamp get deploy headlamp -o json | jq -r '.spec.template.spec.containers[0].args | join(" ")' | grep -q -- '-oidc-auto-login' \
+  && ok "the console never shows its own sign-in chooser" || fail "the console has no -oidc-auto-login (platform/values/headlamp.yaml)"
 kubectl -n headlamp exec deploy/headlamp -- test -f /headlamp/plugins/polyclave/main.js 2>/dev/null \
   && ok "the console has the Polyclave look (plugin mounted)" || fail "plugin not mounted at /headlamp/plugins/polyclave"
 
