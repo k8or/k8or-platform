@@ -2,7 +2,7 @@
 this Application must never delete Argo CD itself. Release name matches the
 first install by scripts/do/40-install-argocd.sh. Values that depend on the domain
 (its address deploy.<domain>, sign-in through Keycloak, signing out to the Polyclave
-"signed out" page, and the Polyclave theme and banner served from app.<domain>/theme/) are
+"signed out" page, and the Polyclave theme for its login page, served from app.<domain>/theme/) are
 computed here. The old address argocd.<domain> redirects here (platform/charts/gateway). */}}
 {{- $d := .Values.domain }}
 {{- $vals := printf `global:
@@ -17,13 +17,9 @@ configs:
       clientSecret: $argocd-oidc:clientSecret
       requestedScopes: ["openid", "profile", "email"]
       logoutURL: https://auth.%s/realms/polyclave/protocol/openid-connect/logout?id_token_hint={{token}}&post_logout_redirect_uri=https%%3A%%2F%%2Fapp.%s%%2Fsigned-out
-    ui.cssurl: https://app.%s/theme/argocd.css?v=4
-    ui.bannercontent: "Polyclave deployment console. Sign-in is for administrators. About this platform:"
-    ui.bannerurl: https://app.%s/
-    ui.bannerpermanent: "true"
-    ui.bannerposition: top
+    ui.cssurl: https://app.%s/theme/argocd.css?v=5
 server:
   httproute:
     hostnames:
-      - deploy.%s` $d (toString .Values.argocdLocalAdmin) $d $d $d $d $d $d }}
+      - deploy.%s` $d (toString .Values.argocdLocalAdmin) $d $d $d $d $d }}
 {{- include "polyclave.chartApp" (dict "root" . "name" "argocd" "release" "argocd" "chart" .Values.charts.argocd "wave" "-1" "prune" false "cascade" false "valuesYaml" $vals) }}
