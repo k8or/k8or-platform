@@ -1,4 +1,5 @@
-# Headlamp chart values, every cloud: the cluster console at kube.<domain> (Phase 3).
+# Headlamp chart values, every cloud: the cluster console at kube.<domain> (Phase 3; front door
+# and Polyclave look since Phase 6.2).
 # Each person signs in through Keycloak; Headlamp then acts with that person's own identity,
 # so Kubernetes RBAC decides what they can do. The address, the issuer and the callback depend
 # on the domain and are set in platform/apps/templates/headlamp.yaml.
@@ -21,7 +22,25 @@ config:
     clientID: kubernetes         # the Keycloak client the cluster trusts (DigitalOcean cluster sign-in)
     scopes: "profile,email"
     usePKCE: true                # public client: no client secret anywhere
+    # Never show the console's own "Authentication" chooser (Phase 6.2): the console checks the
+    # sign-in the Gateway handed it and goes straight in; only if the cluster refused it would
+    # it start its own Keycloak sign-in, which reuses the Keycloak session without a prompt.
+    autoLogin: true
 
+# The Polyclave look: the plugin in ConfigMap cluster-console-plugin (platform/charts/cluster-console),
+# mounted as one folder in the plugins directory (config.pluginsDir, /headlamp/plugins).
+volumes:
+  - name: polyclave-plugin
+    configMap:
+      name: cluster-console-plugin
+volumeMounts:
+  - name: polyclave-plugin
+    mountPath: /headlamp/plugins/polyclave
+    readOnly: true
+
+# Sign-in happens at the Gateway before any page loads (platform/charts/cluster-console,
+# SecurityPolicy cluster-console-sign-in); the console receives each person's token. The
+# console's own Keycloak sign-in above stays as a fallback.
 httpRoute:
   enabled: true
   annotations:

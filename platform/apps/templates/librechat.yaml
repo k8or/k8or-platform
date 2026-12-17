@@ -8,5 +8,5 @@ Its public route and limits are in platform/charts/workspace. */}}
     DOMAIN_CLIENT: https://chat.%s
     DOMAIN_SERVER: https://chat.%s
     OPENID_ISSUER: https://auth.%s/realms/polyclave
-    OPENID_POST_LOGOUT_REDIRECT_URI: https://chat.%s/login` $d $d $d $d }}
+    OPENID_POST_LOGOUT_REDIRECT_URI: https://app.%s/signed-out` $d $d $d $d }}
 {{- include "polyclave.chartApp" (dict "root" . "name" "librechat" "release" "librechat" "chart" .Values.charts.librechat "wave" "5" "prune" true "cascade" true "valuesYaml" $vals) }}

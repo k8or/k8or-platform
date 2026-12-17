@@ -15,6 +15,8 @@
 #   librechat-credentials-env  the workspace (Phase 5): LibreChat's own keys and its gateway key
 #                         (generated once), the workspace client secret, and its MongoDB login
 #                         (from OpenTofu; skipped until the MongoDB cluster exists)
+#   cluster-console-oidc  the cluster console's front door at the Gateway (Phase 6.2): the secret of
+#                         the Keycloak client cluster-console (generated once), namespace headlamp
 #   council-web-env       the council front end (Phase 6.1): its Keycloak client secret, the key that
 #                         signs its session cookie, and the council key (all generated once)
 #   council-env           the council service (Phase 5): the key the workspace presents to it, its
@@ -131,6 +133,7 @@ kc_old = existing(kc_path)
 argocd_secret = keep(kc_old, "keycloak-realm", "argocd-client-secret", gen(40))
 librechat_secret = keep(kc_old, "keycloak-realm", "librechat-client-secret", gen(40))
 council_web_secret = keep(kc_old, "keycloak-realm", "council-web-client-secret", gen(40))
+cluster_console_secret = keep(kc_old, "keycloak-realm", "cluster-console-client-secret", gen(40))
 write("keycloak.sops.yaml", sops_secret("keycloak", "keycloak", [
     {"name": "keycloak-db", "stringData": {
         "host": tofu["postgres_private_host"]["value"],
@@ -143,6 +146,7 @@ write("keycloak.sops.yaml", sops_secret("keycloak", "keycloak", [
         "argocd-client-secret": argocd_secret,
         "librechat-client-secret": librechat_secret,
         "council-web-client-secret": council_web_secret,
+        "cluster-console-client-secret": cluster_console_secret,
         "admin-first-password": keep(kc_old, "keycloak-realm", "admin-first-password", gen(20))}},
 ]))
 
@@ -174,6 +178,10 @@ co_old = existing(co_path)
 council_api_key = keep(co_old, "council-env", "COUNCIL_API_KEY",
                        keep(existing(f"{out_dir}/librechat.sops.yaml"), "librechat-credentials-env",
                             "COUNCIL_API_KEY", "sk-" + gen(40)))
+write("headlamp.sops.yaml", sops_secret("headlamp", "headlamp", [
+    # the Gateway's sign-in in front of the cluster console; Envoy Gateway reads "client-secret"
+    {"name": "cluster-console-oidc", "stringData": {"client-secret": cluster_console_secret}}]))
+
 cw_old = existing(f"{out_dir}/council-web.sops.yaml")
 write("council-web.sops.yaml", sops_secret("council-web", "council-web", [
     {"name": "council-web-env", "stringData": {

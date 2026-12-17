@@ -23,52 +23,124 @@ data:
     <body>
     <header class="pc-top">
       <div class="pc-wrap pc-nav">
-        <a class="pc-brand" href="https://{{ $d }}" target="_blank" rel="noopener noreferrer"><img src="/theme/logo.svg" alt="">Polyclave</a>
-        <nav class="pc-links" aria-label="Elsewhere">
-          <a href="https://{{ $d }}" target="_blank" rel="noopener noreferrer">{{ $d }}</a>
-          <a href="{{ .Values.sourceUrl }}" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+        <a class="pc-brand" href="/"><img src="/theme/logo.svg" alt="">Polyclave</a>
+        <nav class="pc-pills" aria-label="Main">
+          <a class="pc-pill-link pc-here" href="/" aria-current="page">Platform</a>
+          <a class="pc-pill-link" href="https://council.{{ $d }}" target="_blank" rel="noopener noreferrer">Council</a>
+          <a class="pc-pill-link" href="{{ .Values.sourceUrl }}" target="_blank" rel="noopener noreferrer">Source</a>
+          <a class="pc-pill-link pc-signin" href="https://council.{{ $d }}" target="_blank" rel="noopener noreferrer">Sign in</a>
         </nav>
       </div>
-      <div class="pc-wrap pc-hero">
-        <div class="pc-eyebrow">platform release {{ .Values.release }} · {{ index .Values.where .Values.cloud }}</div>
-        <h1>The live Polyclave platform</h1>
-        <p>You have reached the running system behind {{ $d }}. It is built and deployed entirely from a public repository, so every address below is real. Looking is welcome; signing in is for administrators.</p>
+      <div class="pc-wrap pc-hero pc-hero-split">
+        <div>
+          <div class="pc-eyebrow">platform release {{ .Values.release }} · {{ index .Values.where .Values.cloud }}</div>
+          <h1>The live Polyclave platform</h1>
+          <p>The running system behind {{ $d }}, built and deployed entirely from a public repository. Every address below is real. Looking is welcome; signing in is by invitation.</p>
+        </div>
+        <svg class="pc-orbit" viewBox="0 0 400 400" aria-hidden="true">
+          <circle cx="200" cy="200" r="170" fill="none" stroke="#1d2333" stroke-width="1"/>
+          <circle cx="200" cy="200" r="132" fill="none" stroke="#263049" stroke-width="1.5" stroke-dasharray="2 10"/>
+          <g class="pc-orbit-seats">
+            <circle cx="200" cy="68" r="26" fill="#2F80ED"/>
+            <circle cx="325.5" cy="159.2" r="26" fill="#6E56CF"/>
+            <circle cx="277.6" cy="306.8" r="26" fill="#E5484D"/>
+            <circle cx="122.4" cy="306.8" r="26" fill="#F5B700"/>
+            <circle cx="74.5" cy="159.2" r="26" fill="#0FA3B1"/>
+          </g>
+          <circle cx="200" cy="200" r="46" fill="#178A4A"/>
+          <path d="M184 201l12 13 22-26" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
       </div>
     </header>
     <main class="pc-wrap">
       <section class="pc-section">
-        <h2>Public addresses</h2>
-        <p class="pc-lede">What each address is, and who can get past its sign-in.</p>
+        <h2>Addresses</h2>
+        <p class="pc-lede">What each one is, and who can get past its sign-in.</p>
         <div class="pc-table-box">
           <table class="pc-table">
             <thead><tr><th>Address</th><th>What it is</th><th>Who can sign in</th></tr></thead>
             <tbody>
-              <tr><td>app.{{ $d }}</td><td>This page: what runs here and why</td><td><span class="pc-pill pc-open">Open to everyone</span></td></tr>
-              <tr><td><a href="https://council.{{ $d }}" target="_blank" rel="noopener noreferrer">council.{{ $d }}</a></td><td>The council: one brief to seven models in their roles, a summary and a decision record</td><td>Invited researchers, through Keycloak</td></tr>
-              <tr><td><a href="https://chat.{{ $d }}" target="_blank" rel="noopener noreferrer">chat.{{ $d }}</a></td><td>Research workspace where the council of models answers (LibreChat)</td><td>Invited researchers, through Keycloak</td></tr>
-              <tr><td><a href="https://auth.{{ $d }}/realms/polyclave/account" target="_blank" rel="noopener noreferrer">auth.{{ $d }}</a></td><td>Sign-in for every console (Keycloak)</td><td>Platform users; administrators with a passkey</td></tr>
-              <tr><td><a href="https://argocd.{{ $d }}" target="_blank" rel="noopener noreferrer">argocd.{{ $d }}</a></td><td>Deployment console: everything installed from Git (Argo CD)</td><td>Administrators</td></tr>
-              <tr><td><a href="https://kube.{{ $d }}" target="_blank" rel="noopener noreferrer">kube.{{ $d }}</a></td><td>Cluster console: nodes, workloads, logs (Headlamp)</td><td>Administrators, each acting as themselves</td></tr>
-              <tr class="pc-soon"><td>no public address</td><td>Model gateway: one door to every model, inside the platform only</td><td><span class="pc-pill">Internal only</span></td></tr>
+              <tr><td><a href="https://council.{{ $d }}" target="_blank" rel="noopener noreferrer">council.{{ $d }}</a></td><td><strong>The council</strong><span>One brief to seven models, each in its own role; a verdict, the steps and a decision record</span></td><td>Invited researchers</td></tr>
+              <tr><td><a href="https://chat.{{ $d }}" target="_blank" rel="noopener noreferrer">chat.{{ $d }}</a></td><td><strong>Research workspace</strong><span>Chat with one model at a time, or ask the council</span></td><td>Invited researchers</td></tr>
+              <tr><td><a href="https://auth.{{ $d }}/realms/polyclave/account" target="_blank" rel="noopener noreferrer">auth.{{ $d }}</a></td><td><strong>Sign-in</strong><span>One sign-in for every address on this page; passkeys for administrators</span></td><td>Everyone with an account</td></tr>
+              <tr><td><a href="https://deploy.{{ $d }}" target="_blank" rel="noopener noreferrer">deploy.{{ $d }}</a></td><td><strong>Deployment console</strong><span>Everything installed from the public repository, and whether it matches</span></td><td>Administrators</td></tr>
+              <tr><td><a href="https://kube.{{ $d }}" target="_blank" rel="noopener noreferrer">kube.{{ $d }}</a></td><td><strong>Cluster console</strong><span>Machines, workloads and logs, each administrator acting as themselves</span></td><td>Administrators</td></tr>
+              <tr class="pc-soon"><td>no public address</td><td><strong>Model gateway</strong><span>One door to every model, with budgets; keeps no prompt text</span></td><td><span class="pc-pill">Inside the platform only</span></td></tr>
             </tbody>
           </table>
         </div>
       </section>
       <section class="pc-section">
         <h2>How it is protected</h2>
-        <p class="pc-lede">Public addresses, closed doors. Every rule below is in the repository and checked by a test on each release.</p>
+        <p class="pc-lede">Public addresses, closed doors.</p>
         <div class="pc-cards">
-          <div class="pc-card"><h3>Passkeys for administrators</h3><p>A password alone opens nothing. Passkeys cannot be phished.</p></div>
-          <div class="pc-card"><h3>Sign-in rate limits</h3><p>Per visitor, before a request reaches sign-in. Lockout after repeated failures.</p></div>
-          <div class="pc-card"><h3>Nothing changed by hand</h3><p>Every component comes from Git and our own pinned mirror, and is put back if altered.</p></div>
-          <div class="pc-card"><h3>Secrets stay encrypted</h3><p>Stored in Git only in encrypted form, unlocked inside the cluster.</p></div>
+          <div class="pc-card"><h3>Passkeys for administrators</h3><p>A password alone opens nothing that runs the platform. Passkeys cannot be phished.</p></div>
+          <div class="pc-card"><h3>Limits at the front door</h3><p>Every address limits requests per visitor before they reach sign-in.</p></div>
+          <div class="pc-card"><h3>Nothing changed by hand</h3><p>Every component comes from the repository and a pinned mirror, and is put back if altered.</p></div>
+          <div class="pc-card"><h3>Secrets stay encrypted</h3><p>Kept only in encrypted form, unlocked inside the platform.</p></div>
+          <div class="pc-card"><h3>Your briefs stay yours</h3><p>Confidential work goes only to models whose providers keep nothing.</p></div>
+          <div class="pc-card"><h3>Checked on every release</h3><p>Each rule on this page has a test that runs before a release ships.</p></div>
         </div>
+      </section>
+      <section class="pc-band">
+        <div>
+          <h2>How it is built</h2>
+          <p>Every component, decision and test is in the repository, with a write-up for each phase.</p>
+        </div>
+        <a class="pc-band-link" href="{{ .Values.sourceUrl }}" target="_blank" rel="noopener noreferrer">Read the source on GitHub</a>
       </section>
       <footer class="pc-foot">
         <span>Polyclave · built by Raj Mars Marni</span>
-        <span class="pc-mono">Kubernetes · Argo CD · Keycloak · Envoy Gateway</span>
+        <span class="pc-mono">{{ $d }}</span>
       </footer>
     </main>
+    </body>
+    </html>
+  signed-out.html: |
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Signed out · Polyclave</title>
+    <link rel="icon" href="/theme/logo.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/theme/polyclave.css">
+    </head>
+    <body>
+    <div class="pc-404 pc-out">
+      <a class="pc-brand" href="/"><img src="/theme/logo.svg" alt="">Polyclave</a>
+      <div class="pc-hero-split">
+      <div>
+        <div class="pc-code">signed out</div>
+        <h1>You are signed out of Polyclave</h1>
+        <p>Your session has ended everywhere: the council, the workspace and the consoles. Close this tab, or sign in again where you were.</p>
+        <nav class="pc-again" aria-label="Sign in again">
+          <a href="https://council.{{ $d }}">Council</a>
+          <a href="https://chat.{{ $d }}">Research workspace</a>
+          <a href="https://deploy.{{ $d }}">Deployment console</a>
+          <a href="https://kube.{{ $d }}">Cluster console</a>
+        </nav>
+      </div>
+      <svg class="pc-orbit" viewBox="0 0 400 400" aria-hidden="true">
+        <circle cx="200" cy="200" r="170" fill="none" stroke="#1d2333" stroke-width="1"/>
+        <circle cx="200" cy="200" r="132" fill="none" stroke="#263049" stroke-width="1.5" stroke-dasharray="2 10"/>
+        <g class="pc-orbit-seats">
+          <circle cx="200" cy="68" r="26" fill="#2F80ED"/>
+          <circle cx="325.5" cy="159.2" r="26" fill="#6E56CF"/>
+          <circle cx="277.6" cy="306.8" r="26" fill="#E5484D"/>
+          <circle cx="122.4" cy="306.8" r="26" fill="#F5B700"/>
+          <circle cx="74.5" cy="159.2" r="26" fill="#0FA3B1"/>
+        </g>
+        <circle cx="200" cy="200" r="46" fill="#178A4A"/>
+        <path d="M184 201l12 13 22-26" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      </div>
+      <nav aria-label="Where to go">
+        <a href="/">About this platform</a>
+        <a href="https://{{ $d }}" target="_blank" rel="noopener noreferrer">{{ $d }}</a>
+      </nav>
+    </div>
     </body>
     </html>
   404.html: |
@@ -79,10 +151,18 @@ data:
 {{ .Files.Get "files/theme/argocd.css" | indent 4 }}
   logo.svg: |
 {{ .Files.Get "files/theme/logo.svg" | indent 4 }}
+  fonts.css: |
+{{ .Files.Get "files/theme/fonts.css" | indent 4 }}
+  passkey.svg: |
+{{ .Files.Get "files/theme/passkey.svg" | indent 4 }}
+  seat-ring.svg: |
+{{ .Files.Get "files/theme/seat-ring.svg" | indent 4 }}
+  constellation.svg: |
+{{ .Files.Get "files/theme/constellation.svg" | indent 4 }}
   OFL.txt: |
 {{ .Files.Get "files/theme/fonts/OFL.txt" | indent 4 }}
   nginx.conf: |
-    # Static files only. /theme/ is shared with other hosts (Keycloak, Argo CD), so it allows
+    # Static files only. /theme/ is shared with the other hosts (sign-in, consoles), so it allows
     # cross-origin reads; everything is public and read-only.
     server {
       listen 8080;
@@ -93,6 +173,13 @@ data:
       add_header Referrer-Policy strict-origin-when-cross-origin always;
       location / {
         try_files $uri $uri/ =404;
+      }
+      # where every app sends people after signing out (Keycloak post-logout redirect)
+      location = /signed-out {
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        try_files /signed-out.html =404;
       }
       location /theme/ {
         add_header Access-Control-Allow-Origin "*" always;

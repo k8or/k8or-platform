@@ -3,7 +3,8 @@
 # Phase 3 exit test: every component healthy; Keycloak running and the polyclave realm applied
 # from Git; platform admins required to use a passkey or security key; sign-in and the polyclave
 # admin console published at auth.<domain>, the master realm not reachable from the internet;
-# sign-in pages rate limited per address; Argo CD at argocd.<domain> offering Keycloak sign-in
+# sign-in pages rate limited per address; Argo CD at deploy.<domain> (argocd.<domain> until
+# Phase 6.2) offering Keycloak sign-in
 # and refusing anonymous requests; every secret in Git encrypted.
 # The cluster console at kube.<domain> (Headlamp): published, signing in through Keycloak,
 # the cluster trusting Keycloak (DigitalOcean cluster SSO), platform admins bound to
@@ -23,7 +24,7 @@ load_env
 use_cluster
 FAILED=0
 AUTH="auth.$PC_DOMAIN"
-ARGO="argocd.$PC_DOMAIN"
+ARGO="deploy.$PC_DOMAIN"
 KUBE="kube.$PC_DOMAIN"
 
 wait_for() {
@@ -140,14 +141,15 @@ curl -s --max-time 10 "https://$AUTH/no-such-page" | grep -q 'pc-404' \
   || fail "https://$AUTH/no-such-page does not show the Polyclave not-found page"
 # the sign-in page itself, opened the way Argo CD opens it (the account page only reaches it
 # through JavaScript)
-curl -s --max-time 10 "https://$AUTH/realms/polyclave/protocol/openid-connect/auth?client_id=argocd&response_type=code&scope=openid&redirect_uri=https%3A%2F%2F$ARGO%2Fauth%2Fcallback" | grep -q 'polyclave.css' \
+curl -s --max-time 10 "https://$AUTH/realms/polyclave/protocol/openid-connect/auth?client_id=argocd&response_type=code&scope=openid&redirect_uri=https%3A%2F%2F$ARGO%2Fauth%2Fcallback" | grep -q 'css/polyclave' \
   && ok "sign-in pages use the Polyclave theme" \
   || fail "sign-in pages do not load the Polyclave theme (realm loginTheme, keycloak-theme ConfigMap)"
 case "$(kubectl -n argocd get configmap argocd-cm -o jsonpath='{.data.ui\.cssurl}')" in "https://$APP/theme/argocd.css"*) true ;; *) false ;; esac \
   && ok "Argo CD uses the Polyclave theme and banner" || fail "Argo CD ui.cssurl not set"
 
 say "Cluster console"
-kube_up() { [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$KUBE/")" = "200" ]; }
+# 200 before Phase 6.2; since then the Gateway sends a visitor without a session to sign-in (302)
+kube_up() { case "$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$KUBE/")" in 200|302) true ;; *) false ;; esac; }
 wait_for "waiting for https://$KUBE (DNS and route)" 300 kube_up \
   && ok "Headlamp at https://$KUBE" || fail "https://$KUBE not reachable"
 args="$(kubectl -n headlamp get deploy headlamp -o json 2>/dev/null | jq -r '.spec.template.spec.containers[0].args | join(" ")')"
@@ -178,12 +180,12 @@ echo
 if [ "$FAILED" -eq 0 ]; then
   cat <<EOF
 Automatic checks passed. Last check, by you:
-  1. Open https://$ARGO and choose "Log in via Keycloak".
+  1. Open https://$ARGO (it goes straight to the Polyclave sign-in page).
   2. Sign in with your password, then your passkey or security key.
      (New install: bash scripts/do/62-keycloak-breakglass.sh first-password shows your first
       password; Keycloak then asks for your own password and to register your passkey.)
   3. Confirm you see all applications, and that https://$AUTH/admin/polyclave/console/ opens.
-  4. Open https://$KUBE, choose Sign In, and confirm you see the cluster's nodes and namespaces.
+  4. Open https://$KUBE and confirm you see the cluster's nodes and namespaces.
 When that works: Phase 3 exit test: PASS
 EOF
 else

@@ -1,0 +1,4 @@
+{{- /* The cluster console's front door (sign-in at the Gateway) and its Polyclave look
+(platform/charts/cluster-console), in the console's namespace. Before the console itself
+(wave 4), so its plugin is there when it starts. */}}
+{{- include "polyclave.localApp" (dict "root" . "name" "cluster-console" "namespace" "headlamp" "wave" "3") }}

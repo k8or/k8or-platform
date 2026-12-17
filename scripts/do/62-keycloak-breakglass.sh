@@ -112,7 +112,7 @@ EOF
     pw="$(kubectl -n keycloak get secret keycloak-realm -o jsonpath='{.data.admin-first-password}' | base64 -d)"
     cat <<EOF
 
-First sign-in at https://argocd.$PC_DOMAIN (Log in via Keycloak):
+First sign-in at https://deploy.$PC_DOMAIN:
   username        $user
   first password  $pw
 Keycloak then asks for your own password and to register your passkey or security key.

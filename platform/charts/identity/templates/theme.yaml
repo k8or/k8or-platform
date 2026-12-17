@@ -1,10 +1,18 @@
 {{- /* Polyclave sign-in theme for Keycloak: the login pages only (the account and admin
 consoles keep Keycloak's own look). A child of Keycloak's built-in keycloak.v2 theme, so every
-sign-in screen (password, passkey, errors) keeps working; this only adds colors, type and the
-left-hand panel. Fonts and the logo come from the shared theme at app.<domain>/theme/
+sign-in screen (password, passkey, errors) keeps working. Phase 6.2 (ADR 0019):
+- template.ftl: Keycloak's own page with the left-hand panel replaced (where the sign-in
+  continues to, and the security status); files/theme/template.ftl
+- polyclave.css: colors, type, layout, and the passkey first
+- polyclave.js: the "waiting for your passkey" state; files/theme/polyclave.js
+Both are served under names that carry themeVersion (values.yaml): change it whenever the CSS
+or the script changes, or browsers keep the old files for up to 30 days.
+- messages_en.properties: our wording and the address of each app, by Keycloak client
+Fonts, the logo and the background come from the shared theme at app.<domain>/theme/
 (platform/charts/hello). Mounted into the Keycloak pod by templates/keycloak.yaml; the realm
 selects it (loginTheme in templates/realm-config.yaml). */}}
-{{- $app := printf "https://app.%s/theme" .Values.domain }}
+{{- $d := .Values.domain }}
+{{- $app := printf "https://app.%s/theme" $d }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -14,8 +22,37 @@ data:
   theme.properties: |
     parent=keycloak.v2
     import=common/keycloak
-    styles=css/styles.css css/polyclave.css
+    styles=css/styles.css css/polyclave-{{ .Values.themeVersion }}.css
+    scripts=js/polyclave-{{ .Values.themeVersion }}.js
     darkMode=false
+  template.ftl: |
+{{ .Files.Get "files/theme/template.ftl" | indent 4 }}
+  polyclave.js: |
+{{ .Files.Get "files/theme/polyclave.js" | indent 4 }}
+  messages_en.properties: |
+    # Polyclave wording on the sign-in pages (Keycloak message keys), and where each app lives.
+    # A client listed under pcHost gets the "continuing to" card on the left-hand panel.
+    loginAccountTitle=Sign in
+    loginTitle=Sign in to Polyclave
+    loginTitleHtml=Polyclave
+    usernameOrEmail=Username or email
+    doLogIn=Sign in
+    webauthn-doAuthenticate=Sign in with a passkey
+    passkey-doAuthenticate=Sign in with a passkey
+    pcAppUrl=https://app.{{ $d }}/
+    pcThemeUrl={{ $app }}
+    pcEyebrow=secure sign-in \u00b7 auth.{{ $d }}
+    pcTitle=One sign-in for every part of Polyclave.
+    pcContinuingTo=continuing to
+    pcStatusTls=Encrypted connection, certificate verified
+    pcStatusPasskeys=Passkeys required for administrators
+    pcStatusLimits=Attempts limited per visitor
+    pcHost.council-web=council.{{ $d }}
+    pcHost.librechat=chat.{{ $d }}
+    pcHost.argocd=deploy.{{ $d }}
+    pcHost.cluster-console=kube.{{ $d }}
+    pcHost.kubernetes=kube.{{ $d }}
+    pcHost.account-console=auth.{{ $d }}
   polyclave.css: |
     @font-face{font-family:"Geist";src:url("{{ $app }}/fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
     @font-face{font-family:"Geist Mono";src:url("{{ $app }}/fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
@@ -27,29 +64,77 @@ data:
       --pf-v5-global--link--Color:#1f6fdb;
       --pf-v5-global--link--Color--hover:#1858b0;
       --pf-v5-global--BorderRadius--sm:10px;
+      --pc-mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
     }
     body,.pf-v5-c-login{background:#f6f7fc;color:#10131c;font-family:"Geist",system-ui,sans-serif}
-    /* two columns: Polyclave panel on the left, the sign-in card on the right */
+    /* two halves: the dark Polyclave panel on the left, the sign-in card on the right */
     .pf-v5-c-login{min-height:100vh;padding:0}
     .pf-v5-c-login__container{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"brand main";width:100%;max-width:none;min-height:100vh;padding:0;margin:0;gap:0;align-items:stretch}
-    #kc-header{grid-area:brand;background:#0b0e16;color:#e8eaf3;margin:0;padding:56px 64px;display:flex;align-items:center}
-    #kc-header-wrapper{color:#e8eaf3;font-size:17px;line-height:1.6;text-align:left;text-transform:none;letter-spacing:0;padding:0;max-width:520px}
-    #kc-header-wrapper::before{content:"";display:block;width:40px;height:40px;margin-bottom:40px;background:url("{{ $app }}/logo.svg") no-repeat center/contain}
-    #kc-header-wrapper small{display:block;font:500 13px/1 "Geist Mono",monospace;color:#6aa8ff;margin-bottom:18px}
-    #kc-header-wrapper strong{display:block;font-size:clamp(30px,3.4vw,44px);font-weight:600;letter-spacing:-.02em;line-height:1.1;max-width:14ch;color:#e8eaf3}
-    #kc-header-wrapper p{margin:18px 0 32px;color:#9ba3b8;max-width:40ch}
-    #kc-header-wrapper a{color:#6aa8ff;font-size:14px}
-    #kc-header-wrapper a:hover{color:#9cc5ff}
-    .pf-v5-c-login__main{grid-area:main;align-self:center;justify-self:center;width:calc(100% - 96px);max-width:420px;margin:48px;background:#ffffff;border:1px solid #dde1ee;border-radius:16px;box-shadow:none}
-    .pf-v5-c-login__main-header,.pf-v5-c-login__main-body,.pf-v5-c-login__main-footer{padding-inline:36px}
-    .pf-v5-c-login__main-header{padding-top:36px}
-    #kc-page-title{font-size:24px;font-weight:600;letter-spacing:-.01em;color:#10131c}
-    .pf-v5-c-form-control{border-radius:10px}
-    .pf-v5-c-button.pf-m-primary{background:#1f6fdb;border-radius:10px;font-weight:600;min-height:46px}
+    #kc-header{grid-area:brand;margin:0;padding:0;background:#0b0e16 url("{{ $app }}/constellation.svg") no-repeat right -180px bottom -200px/560px 560px;color:#e8eaf3;display:flex}
+    #kc-header-wrapper.pc-panel{display:flex;flex-direction:column;justify-content:space-between;gap:48px;width:100%;padding:56px 64px;text-align:left;text-transform:none;letter-spacing:0;font-size:16px;line-height:1.5}
+    .pc-brand{display:inline-flex;align-items:center;gap:12px;color:#e8eaf3;text-decoration:none;font-weight:600;font-size:19px;letter-spacing:-.01em;width:max-content}
+    .pc-brand:hover{color:#fff}
+    .pc-lead{max-width:480px}
+    .pc-eyebrow{margin:0 0 18px;font:500 13px/1 var(--pc-mono);color:#6aa8ff}
+    .pc-title{margin:0;font-size:clamp(32px,3.4vw,46px);font-weight:600;line-height:1.08;letter-spacing:-.025em;color:#e8eaf3}
+    .pc-dest{margin-top:32px;display:flex;align-items:center;gap:16px;padding:18px 20px;border:1px solid #263049;background:#121726;border-radius:14px}
+    .pc-dest-mark{display:flex;align-items:center;justify-content:center;flex:none;width:44px;height:44px;border-radius:12px;border:1px solid #263049;background:#161b28;box-sizing:border-box}
+    .pc-dest-text{display:flex;flex-direction:column;gap:5px;min-width:0}
+    .pc-dest-label{font:500 12px/1 var(--pc-mono);color:#9ba3b8}
+    .pc-dest-name{font-size:18px;font-weight:600;color:#e8eaf3}
+    .pc-dest-host{font:400 13px/1 var(--pc-mono);color:#6aa8ff}
+    .pc-status{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;font:400 13px/1.4 var(--pc-mono);color:#9ba3b8}
+    .pc-status li{display:flex;align-items:center;gap:10px}
+    .pc-dot{width:8px;height:8px;border-radius:99px;background:#3fcf7f;flex:none}
+    .pc-live{animation:pc-pulse 1.6s ease-in-out infinite alternate}
+    @keyframes pc-pulse{from{opacity:.35}to{opacity:1}}
+    /* the card */
+    .pf-v5-c-login__main{grid-area:main;align-self:center;justify-self:center;position:relative;width:calc(100% - 48px);max-width:440px;margin:48px 24px;background:#ffffff;border:1px solid #dde1ee;border-top:1px solid #dde1ee;border-radius:18px;box-shadow:none;overflow:hidden}
+    .pf-v5-c-login__main-header,.pf-v5-c-login__main-body,.pf-v5-c-login__main-footer{padding-inline:40px}
+    .pf-v5-c-login__main-header{padding-top:40px;border-top:0}
+    #kc-page-title{font-size:26px;font-weight:600;letter-spacing:-.015em;color:#10131c}
+    body[data-page-id="login-login"] #kc-page-title::after{content:"Use your passkey, or your username and password.";display:block;margin-top:8px;font-size:15px;font-weight:400;letter-spacing:0;color:#566074}
+    .pf-v5-c-form__label-text{font:500 12px/1 var(--pc-mono);color:#566074}
+    .pf-v5-c-form-control{border-radius:10px;min-height:48px}
+    .pf-v5-c-form-control::before{border:1px solid #c9cfdf;border-radius:10px}
+    .pf-v5-c-form-control::after{border:0}
+    .pf-v5-c-form-control:focus-within{box-shadow:0 0 0 4px #e8f1fd}
+    .pf-v5-c-form-control:focus-within::before{border-color:#1f6fdb}
+    .pf-v5-c-form-control input:focus-visible{outline:none}
+    .pf-v5-c-form-control>input{min-height:46px}
+    .pf-v5-c-input-group .pf-v5-c-form-control::before{border-radius:10px 0 0 10px}
+    .pf-v5-c-input-group .pf-v5-c-button.pf-m-control{border:1px solid #c9cfdf;border-left:0;border-radius:0 10px 10px 0}
+    .pf-v5-c-input-group .pf-v5-c-button.pf-m-control::after{border:0}
+    .pf-v5-c-button.pf-m-primary{background:#1f6fdb;border-radius:12px;font-weight:600;min-height:50px}
     .pf-v5-c-button.pf-m-primary:hover{background:#1858b0}
+    /* the passkey first, dark, above the password form */
+    .pf-v5-c-login__main-body{display:flex;flex-direction:column}
+    #authenticateWebAuthnButton{order:-1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;min-height:60px;margin:6px 0 0;padding:10px 18px 10px 62px;border:1px solid #0b0e16;border-radius:12px;background:#0b0e16 url("{{ $app }}/passkey.svg") no-repeat 18px center/30px 30px;color:#e8eaf3;font-weight:600;font-size:16px;text-align:left}
+    #authenticateWebAuthnButton::after{content:"face, fingerprint or security key";position:static;inset:auto;border:0;font:400 12px/1 var(--pc-mono);color:#9ba3b8}
+    #authenticateWebAuthnButton:hover,#authenticateWebAuthnButton:focus-visible{background-color:#161b28;color:#ffffff}
+    .pf-v5-c-login__main-body:has(#authenticateWebAuthnButton) #kc-form{margin-top:26px;background:linear-gradient(#dde1ee,#dde1ee) no-repeat left 0 top 7px/100% 1px}
+    .pf-v5-c-login__main-body:has(#authenticateWebAuthnButton) #kc-form::before{content:"or with a password";display:table;margin:0 auto 20px;padding:0 12px;background:#ffffff;font:400 12px/16px var(--pc-mono);color:#566074}
+    body[data-page-id="login-login"] .pf-v5-c-login__main::after{content:"Signed in once, you move between the council, the workspace and the consoles without signing in again.";display:block;margin:4px 40px 32px;padding-top:18px;border-top:1px solid #eef0f8;font:400 12px/1.5 var(--pc-mono);color:#566074}
+    /* waiting for the passkey (js/polyclave.js) */
+    .pc-wait{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:40px;background:#ffffff;border-radius:18px}
+    .pc-wait-ring{position:relative;width:168px;height:168px;border-radius:50%;background:url("{{ $app }}/seat-ring.svg") no-repeat center/168px 168px;animation:pc-turn 6s linear infinite}
+    .pc-wait-key{position:absolute;inset:34px;border-radius:50%;background:#0b0e16 url("{{ $app }}/passkey.svg") no-repeat center/44px 44px;animation:pc-turn 6s linear infinite reverse}
+    .pc-wait-title{margin:28px 0 0;font-size:24px;font-weight:600;letter-spacing:-.015em;color:#10131c}
+    .pc-wait-text{margin:10px 0 0;max-width:32ch;font-size:15px;color:#566074}
+    .pc-wait-chip{margin:22px 0 0;padding:8px 14px;border-radius:999px;background:#e6f6ec;color:#126b39;font:400 12px/1 var(--pc-mono)}
+    .pc-wait-back{margin-top:28px;width:100%;min-height:48px;border:1px solid #c9cfdf;border-radius:12px;background:#ffffff;color:#10131c;font:500 15px "Geist",system-ui,sans-serif;cursor:pointer}
+    .pc-wait-back:hover{background:#f6f7fc}
+    .pc-wait-note{margin:24px 0 0;padding-top:18px;border-top:1px solid #eef0f8;font:400 12px/1.5 var(--pc-mono);color:#566074}
+    @keyframes pc-turn{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+    @media (prefers-reduced-motion: reduce){.pc-live,.pc-wait-ring,.pc-wait-key{animation:none}}
+    :focus-visible{outline:2px solid #1f6fdb;outline-offset:3px}
     @media (max-width:900px){
       .pf-v5-c-login__container{grid-template-columns:1fr;grid-template-areas:"brand" "main"}
-      #kc-header{padding:32px 24px}
-      #kc-header-wrapper::before{margin-bottom:24px}
+      #kc-header{background-size:0 0}
+      #kc-header-wrapper.pc-panel{padding:28px 24px;gap:24px}
+      .pc-status{display:none}
+      .pc-dest{margin-top:20px}
       .pf-v5-c-login__main{width:calc(100% - 32px);margin:24px 16px}
+      .pf-v5-c-login__main-header,.pf-v5-c-login__main-body,.pf-v5-c-login__main-footer{padding-inline:24px}
+      body[data-page-id="login-login"] .pf-v5-c-login__main::after{margin-inline:24px}
     }
