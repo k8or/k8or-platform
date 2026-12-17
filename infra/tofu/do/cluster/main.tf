@@ -84,13 +84,13 @@ resource "digitalocean_database_firewall" "postgres" {
 }
 
 resource "digitalocean_database_db" "app" {
-  for_each   = toset(["litellm", "keycloak", "council", "library"])
+  for_each   = toset(["litellm", "keycloak", "council", "library", "catalog"])
   cluster_id = digitalocean_database_cluster.postgres.id
   name       = each.key
 }
 
 resource "digitalocean_database_user" "app" {
-  for_each   = toset(["litellm", "keycloak", "council", "library"])
+  for_each   = toset(["litellm", "keycloak", "council", "library", "catalog"])
   cluster_id = digitalocean_database_cluster.postgres.id
   name       = each.key
 

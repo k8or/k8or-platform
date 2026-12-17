@@ -330,6 +330,25 @@ bash scripts/do/86-verify-council-web.sh      # READ-ONLY: Phase 6.1 still passe
 
 Run the move (66) right after the deploy: until it has run, records made before this step are not shown in lists (a record the library does not know is shown nowhere). The move keeps ids and is safe to run again.
 
+## 17. Phase 7.1 step 2: the catalog service
+
+Models, prices, what each provider keeps, typical answers, estimates and the month's budget move into a new internal service, the catalog, with its own database and key ([ADR 0022](../adr/0022-service-boundaries.md), [architecture](architecture.md)). It reads the models from the gateway, so `platform/charts/models/values.yaml` stays the one place for them (it gains `maker` per model). The council asks it before each run and refuses one that would go over the month's budget, and reports each run's cost and answer counts.
+
+```bash
+git add -A && git commit -m "Phase 7.1 step 2: catalog service" && git push
+#   wait for catalog-image (catalog 0.1.0), council-image (council 0.5.0) and council-web-image (council-web 0.2.3)
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/20-plan-cluster.sh            # READ-ONLY: plans the catalog database and its user
+bash scripts/do/21-apply-cluster.sh           # CHANGES: creates them
+bash scripts/do/61-write-secrets.sh           # CHANGES: catalog-env; CATALOG_API_KEY in council-env and council-web-env
+git add platform/secrets/do && git commit -m "Catalog secrets" && git push
+bash scripts/do/63-grant-db-access.sh         # CHANGES: the catalog user's rights on its database
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: the gateway (new model details), the catalog, council 0.5.0, council-web 0.2.3
+bash scripts/do/82-gateway-keys.sh            # CHANGES the gateway: registers the catalog's key (it reads the model list)
+bash scripts/do/91-verify-catalog.sh          # READ-ONLY: the exit test (calls no model)
+bash scripts/do/89-verify-folders.sh          # CHANGES: one one-seat run (about a cent); folders still pass
+```
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:

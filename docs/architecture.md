@@ -1,6 +1,6 @@
 # Architecture
 
-**Document version:** 1.0 · **Author:** Raj Mars Marni
+**Document version:** 1.1 · **Author:** Raj Mars Marni
 
 Polyclave runs on one Kubernetes cluster (DigitalOcean) with a managed PostgreSQL cluster on the private network. People reach it only over HTTPS through the Gateway; every service below the front ends is internal. Business logic lives in services of its own, each with its own database, and the front end holds no business rules ([ADR 0022](../adr/0022-service-boundaries.md)).
 
@@ -13,16 +13,20 @@ flowchart LR
   gw --> kc["Keycloak<br/>sign-in"]
   web -->|"LIBRARY_API_KEY"| lib["library<br/>folders, rules, places,<br/>tags, archive, saved briefs"]
   web -->|"COUNCIL_API_KEY"| council["council<br/>runs, seats, clerk,<br/>decision records"]
+  web -->|"CATALOG_API_KEY"| cat["catalog<br/>models, prices, typical answers,<br/>estimates, budget"]
   council -->|"folder constraints<br/>file new records"| lib
+  council -->|"estimate before a run<br/>report cost and counts"| cat
   council -->|"GATEWAY_KEY"| models["model gateway<br/>every provider call,<br/>keys, spend"]
+  cat -->|"its own key:<br/>the model list"| models
   models --> prov["Model providers"]
   web -. "sign-in" .-> kc
   lib --- dbl[("library DB")]
   council --- dbc[("council DB")]
+  cat --- dbk[("catalog DB")]
   models --- dbm[("litellm DB")]
 ```
 
-The catalog service (models, prices, estimates, budgets; Phase 7.1) joins this map with its own database. Phase 7.0's folders moved from the council database to the library with `scripts/do/66-move-folders-to-library.sh`.
+Phase 7.0's folders moved from the council database to the library with `scripts/do/66-move-folders-to-library.sh`.
 
 ## What each service owns
 
@@ -31,7 +35,8 @@ The catalog service (models, prices, estimates, budgets; Phase 7.1) joins this m
 | `council-web` | pages, the session, the backend for the front end; no business rules | none | `council.<domain>` (public, signed in) | session cookie |
 | `council` | runs, seats, the clerk, decision records | `council` | `council.council.svc:8000` | `COUNCIL_API_KEY` |
 | `library` | folders and their rules, where records sit, tags, archive, saved briefs | `library` | `library.library.svc:8000` | `LIBRARY_API_KEY` |
-| model gateway | every model call, app keys, monthly budgets | `litellm` | `litellm.models.svc:4000` | per-app gateway keys |
+| `catalog` | the models a council can use, prices, what each provider keeps (read from the gateway), typical answers, estimates, the month's budget | `catalog` | `catalog.catalog.svc:8000` | `CATALOG_API_KEY` |
+| model gateway | every model call, app keys, monthly budgets; the one place for models and prices (`platform/charts/models/values.yaml`) | `litellm` | `litellm.models.svc:4000` | per-app gateway keys |
 | Keycloak | people, groups, sign-in | `keycloak` | `auth.<domain>` (public; master realm never) | n/a |
 
 Each database has its own user, granted rights on that database only (`scripts/do/63-grant-db-access.sh`). Keys and database addresses are in encrypted secrets written by `scripts/do/61-write-secrets.sh`.
@@ -44,15 +49,19 @@ sequenceDiagram
   participant W as council-web
   participant L as library
   participant C as council
+  participant K as catalog
   participant G as model gateway
   B->>W: brief + folder
   W->>C: run (person from the session, folder)
   C->>L: constraints for this person and folder
   L-->>C: roles allowed, zero-retention, confidential
+  C->>K: estimate for those seats
+  K-->>C: about, at most, fits the month's budget?
   C->>G: the brief, to the allowed seats only
   G-->>C: answers, then the clerk's summary
   C->>C: save the record with a copy of the rules
   C->>L: file the record (folder, tags, cost, verdict)
+  C->>K: report the cost and each answer's tokens and time
   C-->>W: events as the seats answer
   W-->>B: the run, then the record
 ```
@@ -76,4 +85,5 @@ A record the library has not been told about yet is shown nowhere. The council f
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.1 | 2026-12 | Phase 7.1 step 2: the catalog service, its calls, and its part in a brief. |
 | 1.0 | 2026-12 | First version: the services after Phase 7.1 step 1 (library service), how they call each other, a brief in a folder, a list of records. |

@@ -34,18 +34,21 @@ models:
   - name: claude-opus-5.5
     seat: 1
     provider: digitalocean
+    maker: Anthropic
     id: anthropic-claude-opus-5.5
     usdPerMillion: {input: 4.00, output: 20.00}
     dataTerms: zero-retention   # Anthropic via DigitalOcean: deleted after the answer (ADR 0016)
   - name: gpt-6.1-sol
     seat: 2
     provider: digitalocean
+    maker: OpenAI
     id: openai-gpt-6-1-sol                     # dashes, not dots: DigitalOcean's own spelling
     usdPerMillion: {input: 2.00, output: 10.00}
     dataTerms: unconfirmed      # OpenAI via DigitalOcean: DigitalOcean's pages disagree on zero retention (ADR 0016)
   - name: gemini-4-carbon
     seat: 3
     provider: google
+    maker: Google
     id: gemini-4-carbon
     # Gemini 4 Argon is closed to new API users; Google points them to Gemini 4 Carbon.
     # VERIFY the price: these are deliberately high estimates, so the budget errs on the
@@ -55,30 +58,35 @@ models:
   - name: kimi-k3.1-pro
     seat: 4
     provider: digitalocean
+    maker: Moonshot
     id: kimi-k3.1-pro
     usdPerMillion: {input: 2.00, output: 10.00}
     dataTerms: zero-retention   # hosted by DigitalOcean: never sent to the model maker (ADR 0016)
   - name: deepseek-v4-pro
     seat: 5
     provider: digitalocean
+    maker: DeepSeek
     id: deepseek-v4-pro-0813
     usdPerMillion: {input: 1.32, output: 3.96}
     dataTerms: zero-retention   # hosted by DigitalOcean (ADR 0016)
   - name: glm-5.3
     seat: 6
     provider: digitalocean
+    maker: Zhipu
     id: glm-5.3
     usdPerMillion: {input: 1.40, output: 4.40}
     dataTerms: zero-retention   # hosted by DigitalOcean (ADR 0016)
   - name: qwen3.8-max
     seat: 7
     provider: digitalocean
+    maker: Alibaba
     id: qwen3.8-max
     usdPerMillion: {input: 2.00, output: 6.00}
     dataTerms: zero-retention   # hosted by DigitalOcean (ADR 0016)
   - name: clerk
     seat: clerk                                  # summaries and formatting, not a council seat
     provider: digitalocean
+    maker: DeepSeek
     # The same model as seat 5 for now: DeepSeek V4 Flash (input $0.14, output $0.28) is cheaper
     # but needs a model access key that includes it.
     id: deepseek-v4-pro-0813
@@ -98,7 +106,12 @@ appKeys:
     namespace: council
     secret: council-env
     field: GATEWAY_KEY
-    maxUsd: 100
+    maxUsd: 100                   # the catalog's budget is this same figure (platform/charts/catalog, budgetUsd)
+  - alias: catalog                # the catalog service (Phase 7.1): reads the model list and prices, calls no model
+    namespace: catalog
+    secret: catalog-env
+    field: GATEWAY_KEY
+    maxUsd: 1
 
 resources:
   requests:

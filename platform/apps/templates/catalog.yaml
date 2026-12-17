@@ -1,0 +1,5 @@
+{{- /* The catalog service (platform/charts/catalog): models, prices, typical answers, estimates and
+the month's budget, in its own database (ADR 0022). After the model gateway (wave 4) it reads,
+before the council service (wave 5) and the front end (wave 6), which call it at
+catalog.catalog.svc:8000. */}}
+{{- include "polyclave.localApp" (dict "root" . "name" "catalog" "namespace" "catalog" "wave" "5") }}

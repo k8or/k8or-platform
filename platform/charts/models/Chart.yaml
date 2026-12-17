@@ -2,4 +2,4 @@ apiVersion: v2
 name: polyclave-models
 description: The model gateway (LiteLLM), internal to the cluster. One door to every model, with per-app keys, spend records and a platform-wide monthly budget.
 type: application
-version: 0.1.0
+version: 0.1.1
