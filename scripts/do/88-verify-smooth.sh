@@ -30,12 +30,14 @@ for a in gateway hello identity workspace council-web external-dns; do
   [ "$s" = "Synced/Healthy" ] && ok "$a: Synced/Healthy" || fail "$a is ${s:-missing}"
 done
 
+# Page requests are sent as a browser sends them (Accept: text/html): the deployment console
+# answers 404 to a page address asked for without it.
 say "Front door: chat.$D"
 for p in / /c/new; do
   [ "$(loc "https://chat.$D$p")" = "https://chat.$D/oauth/openid" ] \
     && ok "$p without a session goes straight to sign-in" || fail "$p without a session goes to: $(loc "https://chat.$D$p")"
-  [ "$(code -H 'Cookie: refreshToken=x' "https://chat.$D$p")" = "200" ] \
-    && ok "$p with a session goes to the workspace" || fail "$p with a session answered $(code -H 'Cookie: refreshToken=x' "https://chat.$D$p")"
+  [ "$(code -H 'Accept: text/html' -H 'Cookie: refreshToken=x' "https://chat.$D$p")" = "200" ] \
+    && ok "$p with a session goes to the workspace" || fail "$p with a session answered $(code -H 'Accept: text/html' -H 'Cookie: refreshToken=x' "https://chat.$D$p")"
 done
 case "$(loc "https://chat.$D/oauth/openid")" in
   "$AUTH/realms/polyclave/protocol/openid-connect/auth?"*) ok "the workspace's sign-in starts at the Polyclave sign-in page" ;;
@@ -49,8 +51,8 @@ for p in / /applications /settings /login; do
   [ "$(loc "https://deploy.$D$p")" = "https://deploy.$D/auth/login" ] \
     && ok "$p without a session goes straight to sign-in" || fail "$p without a session goes to: $(loc "https://deploy.$D$p")"
 done
-[ "$(code -H 'Cookie: argocd.token=x' "https://deploy.$D/applications")" = "200" ] \
-  && ok "with a session the console's pages load" || fail "/applications with a session answered $(code -H 'Cookie: argocd.token=x' "https://deploy.$D/applications")"
+[ "$(code -H 'Accept: text/html' -H 'Cookie: argocd.token=x' "https://deploy.$D/applications")" = "200" ] \
+  && ok "with a session the console's pages load" || fail "/applications with a session answered $(code -H 'Accept: text/html' -H 'Cookie: argocd.token=x' "https://deploy.$D/applications")"
 
 say "Drawn once"
 signin="$(curl -sS --max-time 15 "$AUTH/realms/polyclave/protocol/openid-connect/auth?client_id=argocd&response_type=code&scope=openid&redirect_uri=https%3A%2F%2Fdeploy.$D%2Fauth%2Fcallback" || true)"
