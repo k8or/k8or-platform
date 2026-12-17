@@ -300,7 +300,7 @@ Decision records go into folders: private or shared, nested, with tags and an ar
 
 ```bash
 git add -A && git commit -m "Phase 7.0: folders, tags and archive" && git push
-#   wait for the council-image workflow (council 0.3.0) and the council-web-image workflow (council-web 0.2.0)
+#   wait for the council-image workflow (council 0.3.1) and the council-web-image workflow (council-web 0.2.1)
 bash scripts/mirror/check-images.sh           # READ-ONLY
 bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster; the council service adds its tables
 bash scripts/do/89-verify-folders.sh          # CHANGES: test folders and one one-seat run (about a cent); the exit test
