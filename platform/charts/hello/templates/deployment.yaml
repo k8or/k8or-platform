@@ -58,7 +58,12 @@ spec:
               - {key: 404.html, path: 404.html}
               - {key: polyclave.css, path: theme/polyclave.css}
               - {key: argocd.css, path: theme/argocd.css}
+              - {key: signed-out.html, path: signed-out.html}
               - {key: logo.svg, path: theme/logo.svg}
+              - {key: fonts.css, path: theme/fonts.css}
+              - {key: passkey.svg, path: theme/passkey.svg}
+              - {key: seat-ring.svg, path: theme/seat-ring.svg}
+              - {key: constellation.svg, path: theme/constellation.svg}
               - {key: Geist-Variable.woff2, path: theme/fonts/Geist-Variable.woff2}
               - {key: GeistMono-Variable.woff2, path: theme/fonts/GeistMono-Variable.woff2}
               - {key: OFL.txt, path: theme/fonts/OFL.txt}

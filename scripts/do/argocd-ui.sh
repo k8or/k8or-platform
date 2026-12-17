@@ -5,7 +5,7 @@
 #   On this server:  bash scripts/do/argocd-ui.sh        (leave it running; Ctrl+C to stop)
 #   On your PC:      ssh -L 8080:127.0.0.1:8080 <you>@<this server>
 #   In your browser: http://localhost:8080
-# From Phase 3 Argo CD is also at https://argocd.<domain> with Keycloak sign-in; this tunnel is the way in
+# From Phase 3 Argo CD is also at https://deploy.<domain> (argocd.<domain> until Phase 6.2) with Keycloak sign-in; this tunnel is the way in
 # if sign-in ever breaks.
 set -euo pipefail
 # shellcheck disable=SC2034  # read by lib.sh

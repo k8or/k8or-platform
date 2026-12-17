@@ -1,0 +1,11 @@
+# The cluster console's front door and look (Phase 6.2, ADR 0019). The console itself is the
+# Headlamp chart (platform/values/headlamp.yaml, platform/apps/templates/headlamp.yaml).
+# Set by the app of apps (platform/apps): cloud and domain.
+cloud: do
+domain: polyclave.com
+
+host: kube                       # the console is at kube.<domain>
+route: headlamp                  # the console's HTTPRoute (made by the Headlamp chart)
+# Keycloak client the Gateway signs people in with (realm-config.yaml); its secret is
+# cluster-console-oidc in this namespace (scripts/do/61-write-secrets.sh)
+clientID: cluster-console

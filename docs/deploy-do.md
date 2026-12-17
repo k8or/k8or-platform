@@ -139,7 +139,7 @@ bash scripts/do/70-verify-identity.sh         # READ-ONLY: the exit test
 ```
 
 
-`70-verify-identity.sh` ends with the one check only you can do: open `https://argocd.<your domain>`, choose **Log in via Keycloak**, sign in with the first password, set your own password, and register your passkey when asked. Then enroll your second key ([handbook](admin/README.md#enroll-your-passkey-or-security-key)). The rate limit check in `70` uses up the server's sign-in allowance for about a minute.
+`70-verify-identity.sh` ends with the one check only you can do: open `https://deploy.<your domain>` (`argocd.` before Phase 6.2), sign in with the first password, set your own password, and register your passkey when asked. Then enroll your second key ([handbook](admin/README.md#enroll-your-passkey-or-security-key)). The rate limit check in `70` uses up the server's sign-in allowance for about a minute.
 
 **Upgrading an install from Phase 3 part 1** (authenticator app, no passkey): mirror (one new image), commit, push, run `42-deploy-platform.sh`, then sign in to `https://argocd.<your domain>` right away. After your password, Keycloak asks you to register a security key: use your phone or a hardware key. Then enroll your second key in the account console (**Two-factor authentication → Passkey → Set up Passkey**) and run `70-verify-identity.sh`. (Part 1's account page answers 401, because the first administrator was imported without the realm's default roles; part 2 grants them, so keys are enrolled after the deploy.)
 
@@ -258,6 +258,27 @@ bash scripts/do/84-verify-council.sh          # READ-ONLY: the council still pas
 bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the exit test for the front end
 ```
 
+## 13. Phase 6.2: one sign-in and one look
+
+Every public address now signs people in the same way, on one Polyclave sign-in page that says where they are going and offers a passkey first, and signing out of any app lands on `https://app.<your domain>/signed-out` ([ADR 0019](../adr/0019-one-sign-in-one-look.md)):
+
+- the workspace (`chat.`) goes straight to sign-in, with no page of its own
+- the deployment console moves to `deploy.<your domain>`; `argocd.<your domain>` redirects there, and its own login page is skipped
+- the cluster console (`kube.`) is signed in at the Gateway before any page loads (Keycloak client `cluster-console`, `platform/charts/cluster-console`) and shows the Polyclave look
+- the About page names no product; the repository does
+
+```bash
+bash scripts/do/61-write-secrets.sh           # CHANGES repo files: the cluster-console client secret (keycloak.sops.yaml, new headlamp.sops.yaml)
+git add -A && git commit -m "Phase 6.2: one sign-in and one look" && git push
+#   wait for the council-web-image workflow (council-web 0.1.1: signs out to app.<domain>/signed-out)
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster; the new application cluster-console
+bash scripts/do/87-verify-public-pages.sh     # READ-ONLY: the exit test, then sign in and out yourself
+bash scripts/do/70-verify-identity.sh         # READ-ONLY: Phase 3 still passes at the new address
+```
+
+Then add a passkey for signing in on your account page (administrator handbook, "Sign in with a passkey alone").
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:
@@ -302,6 +323,7 @@ The state bucket is kept, so you can build again later with step 6.
 | A seat shows "No answer: HTTP 401" or "403" in a council run | The council's gateway key is not registered or does not allow that model: run `82-gateway-keys.sh`. |
 | `check-images.sh`: `ghcr.io/polyclave/council:<VERSION> is not published or not public yet` | Check the council-image workflow on GitHub; then on GitHub, organization **Packages → council → Package settings → Change visibility → Public**. |
 | `council.<domain>` says "Sign-in did not finish" | The Keycloak client `council-web` needs the secret from `61-write-secrets.sh`: run it, commit, push and deploy; then sign in again. |
+| `kube.<domain>` shows "Use A Token" or no access after signing in | The cluster refused the token from the Gateway: check that `87-verify-public-pages.sh` passes, that your email is verified, and that `70-verify-identity.sh` shows "the cluster trusts Keycloak". |
 | `council.<domain>` says "You do not have access to the council" | The account needs the realm role `workspace-user` (group `workspace-users`); sign out and in again after adding it. |
 | The answer stops after 15 minutes | The longest request the Gateway allows (`requestTimeout` in `platform/charts/workspace/values.yaml`). |
 | A model fails in `81-verify-gateway.sh` | Ask it directly: `bash scripts/do/80-gateway.sh ask <model> "hello"` shows the provider's error. A wrong model ID or a key without access is the usual cause. |

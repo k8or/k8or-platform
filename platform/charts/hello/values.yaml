@@ -3,7 +3,7 @@ cloud: do
 domain: polyclave.com
 
 host: app                       # About page at https://app.<domain>; shared theme at /theme/
-release: v0.2.6                 # shown on the About page
+release: v0.2.7                 # shown on the About page
 where:                          # shown on the About page, per cloud
   do: DigitalOcean sfo3
 sourceUrl: https://github.com/polyclave/polyclave

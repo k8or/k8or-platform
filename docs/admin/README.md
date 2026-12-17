@@ -1,6 +1,6 @@
 # Administrator handbook
 
-**Document version:** 1.7 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
+**Document version:** 1.8 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
 
 How people sign in to Polyclave, and every procedure an administrator follows: enrolling a passkey, adding and removing administrators, recovering from a lockout, rotating the emergency password and reviewing the records. Read it once before you become an administrator, and keep it at hand.
 
@@ -16,8 +16,9 @@ Everything is reached over the internet at `https://<name>.<your domain>`. Nothi
 | `https://chat.<domain>` | The research workspace (LibreChat) | People with the realm role `workspace-user` (groups `workspace-users` and `platform-admins`), through Keycloak |
 | `https://auth.<domain>/realms/polyclave/account` | Your own account: password, passkeys, sessions | Every user |
 | `https://auth.<domain>/admin/polyclave/console/` | The admin console for the polyclave realm | Members of `platform-admins` |
-| `https://argocd.<domain>` | Argo CD, the deployment console | Members of `platform-admins`, through Keycloak |
-| `https://kube.<domain>` | Headlamp, the cluster console | Members of `platform-admins`, through Keycloak; each person acts as themselves |
+| `https://deploy.<domain>` | Argo CD, the deployment console (`argocd.<domain>` until Phase 6.2; that address now redirects) | Members of `platform-admins`, through Keycloak |
+| `https://kube.<domain>` | Headlamp, the cluster console; sign-in at the Gateway before any page loads | Members of `platform-admins`, through Keycloak; each person acts as themselves |
+| `https://app.<domain>/signed-out` | Where every app lands after signing out | Everyone |
 | `https://auth.<domain>/realms/master`, `/admin/master` | Keycloak's own master realm | Nobody: the Gateway answers 404 |
 
 Sign-in rules:
@@ -48,6 +49,20 @@ Do this first, and do it with two keys on **different devices**: one you carry (
 5. Sign out, and sign in again with each key to prove it works.
 
 On a new install, the first sign-in asks you to register a passkey before you can continue: do steps 4 and 5 right after.
+
+### Sign in with a passkey alone
+
+Since Phase 6.2 the sign-in page offers **Sign in with a passkey** first. A passkey used this way proves who you are and that you are at your device (face, fingerprint or PIN), so no password and no second step are asked. The keys above are second-factor keys and do not work this way by themselves; add a passkey for signing in:
+
+1. On `https://auth.<domain>/realms/polyclave/account`, **Account security → Signing in**.
+2. Under **Passwordless → Passkey**, choose **Set up Passkey** and follow your browser. Use a device you carry (phone or laptop with a fingerprint or face sign-in, or a security key with a PIN).
+3. Sign out (for example at `https://kube.<domain>/logout`), open any app, and choose **Sign in with a passkey**.
+
+The password and second-factor path stays: signing in with a password still requires your passkey or security key as the second step. Lost passkey: as for a lost key below, delete it from the person's credentials.
+
+## Signing out
+
+Every app's sign-out ends the Keycloak session, so you are signed out everywhere, and lands on `https://app.<domain>/signed-out`. The cluster console has no sign-out button of its own: use `https://kube.<domain>/logout`.
 
 ## Add an administrator
 
@@ -143,17 +158,17 @@ On a new install, `platform/charts/identity/values.yaml` (`admin`) names the fir
 bash scripts/do/62-keycloak-breakglass.sh first-password   # READ-ONLY; recorded
 ```
 
-Sign in at `https://argocd.<domain>` with **Log in via Keycloak**. Keycloak asks for your own password, then for your passkey. Enroll your second key right after. The one-time password stops working once you have set your own.
+Sign in at `https://deploy.<domain>`; it goes straight to the Polyclave sign-in page. Keycloak asks for your own password, then for your passkey. Enroll your second key right after. The one-time password stops working once you have set your own.
 
 If your account page shows **Something went wrong** and the browser console shows `401` for `/account/`, the account lacks the realm's default roles. In the admin console: **Users → them → Role mapping → Assign role → `default-roles-polyclave`**. (The first administrator gets it from Git.)
 
 ## Cluster console
 
-`https://kube.<domain>` is Headlamp, a view of everything in the cluster: nodes, workloads, logs, events. Choose **Sign In**; Keycloak asks for your password and passkey (or reuses your session).
+`https://kube.<domain>` is Headlamp, a view of everything in the cluster: nodes, workloads, logs, events. Since Phase 6.2 the Gateway signs you in before any page of the console loads (Keycloak client `cluster-console`, `platform/charts/cluster-console`) and hands the console your sign-in; there is no **Sign In** step and nothing of the console is visible signed out. It shows the Polyclave logo and colors (a small console plugin in the same chart). Sign out at `https://kube.<domain>/logout`.
 
 How it works, so you can reason about access:
 
-- Headlamp holds no rights of its own. It passes your Keycloak sign-in to the cluster, and the cluster decides.
+- Headlamp holds no rights of its own. It passes your Keycloak sign-in (the ID token the Gateway hands it) to the cluster, and the cluster decides. The token names the audience `kubernetes`, the client the cluster trusts.
 - The cluster trusts Keycloak through DigitalOcean cluster sign-in (`PC_CLUSTER_SSO=on`, applied by OpenTofu). It reads two things from your sign-in: your **email** (your name in the cluster) and **team_role**, a list of your realm roles. Each role becomes a group `do-role-name:<role>`.
 - `do-role-name:platform-admin` is bound to `cluster-admin` (`platform/charts/identity/templates/cluster-access.yaml`). Anyone else who signs in can see nothing.
 - The email must be marked verified in Keycloak, or the cluster refuses the sign-in. When you add a person, turn on **Email verified**.
@@ -267,3 +282,4 @@ Accounts, group membership and credentials are not in the file (apart from the f
 | 1.5 | 2026-12 | Workspace (LibreChat at `chat.<domain>`): who may use it, the group `workspace-users`, its gateway key, its database. |
 | 1.6 | 2026-12 | Council service: roles, decision records, keys, confidential material; app keys registered by `82-gateway-keys.sh`. |
 | 1.7 | 2026-12 | Council front end at `council.<domain>`: who may sign in, sessions, keys, limits. |
+| 1.8 | 2026-12 | Phase 6.2: the deployment console moved to `deploy.<domain>`; signing in with a passkey alone; signing out everywhere to `app.<domain>/signed-out`; the cluster console's sign-in at the Gateway and its Polyclave look. |

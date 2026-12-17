@@ -69,3 +69,6 @@ spec:
               items:
                 - {key: theme.properties, path: theme.properties}
                 - {key: polyclave.css, path: resources/css/polyclave.css}
+                - {key: polyclave.js, path: resources/js/polyclave.js}
+                - {key: template.ftl, path: template.ftl}
+                - {key: messages_en.properties, path: messages/messages_en.properties}

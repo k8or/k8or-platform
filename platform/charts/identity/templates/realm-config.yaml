@@ -15,7 +15,7 @@ data:
     # The left-hand panel of the sign-in pages (styled by templates/theme.yaml)
     displayNameHtml: >-
       <small>auth.{{ .Values.domain }}</small><strong>One sign-in for the whole platform</strong><p>The research
-      workspace, the deployment console and the cluster console all sign you in here.</p><a
+      workspace, the council and the consoles all sign you in here.</p><a
       href="https://app.{{ .Values.domain }}/" target="_blank" rel="noopener noreferrer">See what runs here</a>
     loginTheme: polyclave
     enabled: true
@@ -51,6 +51,15 @@ data:
     webAuthnPolicyRpEntityName: Polyclave
     webAuthnPolicyUserVerificationRequirement: preferred
 
+    # Passkeys as the first way in (Phase 6.2): "Sign in with a passkey" on the sign-in page, and
+    # passkey suggestions in the username field. A passkey proves who you are and that you are at
+    # your device (user verification required), so signing in with one skips the second factor
+    # (conditions in the flows below). Each person adds a passkey on their account page.
+    webAuthnPolicyPasswordlessRpEntityName: Polyclave
+    webAuthnPolicyPasswordlessUserVerificationRequirement: required
+    webAuthnPolicyPasswordlessResidentKey: Required
+    webAuthnPolicyPasswordlessPasskeysEnabled: true
+
     # Record every sign-in and every admin change; also written to Keycloak's log
     eventsEnabled: true
     eventsExpiration: {{ mul .Values.events.keepDays 86400 }}
@@ -67,6 +76,14 @@ data:
         enabled: true
         defaultAction: false
         priority: 70
+        config: {}
+      # a passkey that signs you in by itself (Phase 6.2)
+      - alias: webauthn-register-passwordless
+        name: Webauthn Register Passwordless
+        providerId: webauthn-register-passwordless
+        enabled: true
+        defaultAction: false
+        priority: 80
         config: {}
 
     roles:
@@ -111,8 +128,10 @@ data:
             temporary: true
 
     clients:
+      # The deployment console at deploy.<domain> (argocd.<domain> until Phase 6.2, which
+      # now redirects). Signing out ends the Keycloak session and lands on app.<domain>/signed-out.
       - clientId: argocd
-        name: Argo CD
+        name: Deployment console
         enabled: true
         protocol: openid-connect
         publicClient: false
@@ -122,11 +141,13 @@ data:
         directAccessGrantsEnabled: false
         implicitFlowEnabled: false
         serviceAccountsEnabled: false
-        rootUrl: {{ printf "https://argocd.%s" .Values.domain }}
+        rootUrl: {{ printf "https://deploy.%s" .Values.domain }}
         redirectUris:
-          - {{ printf "https://argocd.%s/auth/callback" .Values.domain }}
+          - {{ printf "https://deploy.%s/auth/callback" .Values.domain }}
         webOrigins:
-          - {{ printf "https://argocd.%s" .Values.domain }}
+          - {{ printf "https://deploy.%s" .Values.domain }}
+        attributes:
+          post.logout.redirect.uris: {{ printf "https://app.%s/signed-out" .Values.domain }}
         protocolMappers:
           - name: groups
             protocol: openid-connect
@@ -172,6 +193,50 @@ data:
               access.token.claim: "true"
               userinfo.token.claim: "true"
 
+      # The front door of the cluster console at kube.<domain> (Phase 6.2, ADR 0019): the
+      # Gateway signs people in with this confidential client before any console page loads and
+      # hands the console their ID token. The audience mapper adds "kubernetes" to the token,
+      # since the cluster trusts tokens meant for that client; team_role carries the realm roles
+      # as for the client "kubernetes". The secret is in keycloak-realm and, for the Gateway, in
+      # cluster-console-oidc (namespace headlamp).
+      - clientId: cluster-console
+        name: Cluster console
+        enabled: true
+        protocol: openid-connect
+        publicClient: false
+        clientAuthenticatorType: client-secret
+        secret: "$(env:CLUSTER_CONSOLE_CLIENT_SECRET)"
+        standardFlowEnabled: true
+        directAccessGrantsEnabled: false
+        implicitFlowEnabled: false
+        serviceAccountsEnabled: false
+        rootUrl: {{ printf "https://kube.%s" .Values.domain }}
+        redirectUris:
+          - {{ printf "https://kube.%s/oauth2/callback" .Values.domain }}
+        webOrigins:
+          - {{ printf "https://kube.%s" .Values.domain }}
+        attributes:
+          post.logout.redirect.uris: {{ printf "https://app.%s/signed-out" .Values.domain }}
+        protocolMappers:
+          - name: cluster audience
+            protocol: openid-connect
+            protocolMapper: oidc-audience-mapper
+            config:
+              included.client.audience: kubernetes
+              id.token.claim: "true"
+              access.token.claim: "true"
+          - name: team_role
+            protocol: openid-connect
+            protocolMapper: oidc-usermodel-realm-role-mapper
+            config:
+              claim.name: team_role
+              multivalued: "true"
+              jsonType.label: String
+              usermodel.realmRoleMapping.rolePrefix: ""
+              id.token.claim: "true"
+              access.token.claim: "true"
+              userinfo.token.claim: "true"
+
       # The research workspace (LibreChat) at chat.<domain>. Confidential client with PKCE; the
       # secret is in keycloak-realm and, for LibreChat, in librechat-credentials-env. Realm roles
       # reach LibreChat in the access token (realm_access.roles): workspace-user lets a person in,
@@ -194,7 +259,7 @@ data:
           - {{ printf "https://chat.%s" .Values.domain }}
         attributes:
           pkce.code.challenge.method: S256
-          post.logout.redirect.uris: {{ printf "https://chat.%s/*" .Values.domain }}
+          post.logout.redirect.uris: {{ printf "https://chat.%s/*##https://app.%s/signed-out" .Values.domain .Values.domain }}
 
       # The council front end at council.<domain> (Phase 6.1). Confidential client with PKCE; the
       # app keeps a signed session cookie and checks the realm role workspace-user itself.
@@ -216,10 +281,10 @@ data:
           - {{ printf "https://council.%s" .Values.domain }}
         attributes:
           pkce.code.challenge.method: S256
-          post.logout.redirect.uris: {{ printf "https://council.%s/signed-out" .Values.domain }}
+          post.logout.redirect.uris: {{ printf "https://council.%s/signed-out##https://app.%s/signed-out" .Values.domain .Values.domain }}
 
-    # Sign-in: password, then a passkey or security key for platform admins,
-    # or an authenticator code for other users who have set one up.
+    # Sign-in: a passkey on its own (Phase 6.2), or a password and then a passkey or security key
+    # for platform admins, or an authenticator code for other users who have set one up.
     browserFlow: polyclave browser
     authenticationFlows:
       - alias: polyclave browser
@@ -276,6 +341,12 @@ data:
             priority: 10
             authenticatorFlow: false
             userSetupAllowed: false
+          - authenticator: conditional-credential
+            authenticatorConfig: admin did not use a passkey
+            requirement: REQUIRED
+            priority: 15
+            authenticatorFlow: false
+            userSetupAllowed: false
           - authenticator: webauthn-authenticator
             requirement: REQUIRED
             priority: 20
@@ -291,6 +362,12 @@ data:
             authenticatorConfig: is not platform admin
             requirement: REQUIRED
             priority: 10
+            authenticatorFlow: false
+            userSetupAllowed: false
+          - authenticator: conditional-credential
+            authenticatorConfig: user did not use a passkey
+            requirement: REQUIRED
+            priority: 15
             authenticatorFlow: false
             userSetupAllowed: false
           - authenticator: conditional-user-configured
@@ -312,6 +389,15 @@ data:
         config:
           condUserRole: platform-admin
           negate: "true"
+      # true when the person signed in with a password, false when with a passkey (Phase 6.2)
+      - alias: admin did not use a passkey
+        config:
+          credentials: webauthn-passwordless
+          included: "false"
+      - alias: user did not use a passkey
+        config:
+          credentials: webauthn-passwordless
+          included: "false"
 ---
 # Applies realm-config after every successful sync, once Keycloak is healthy.
 apiVersion: batch/v1
@@ -366,6 +452,11 @@ spec:
                 secretKeyRef:
                   name: keycloak-realm
                   key: council-web-client-secret
+            - name: CLUSTER_CONSOLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-realm
+                  key: cluster-console-client-secret
             - name: ADMIN_FIRST_PASSWORD
               valueFrom:
                 secretKeyRef:

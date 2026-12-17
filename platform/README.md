@@ -17,7 +17,7 @@ Everything that runs inside the cluster, installed by Argo CD from this folder. 
 
 | Application | Sync wave | What it does |
 | --- | --- | --- |
-| `argocd` | -1 | Argo CD upgrades itself from Git (first install: `scripts/do/40-install-argocd.sh`); at `argocd.<domain>` with Keycloak sign-in |
+| `argocd` | -1 | Argo CD upgrades itself from Git (first install: `scripts/do/40-install-argocd.sh`); at `deploy.<domain>` with Keycloak sign-in |
 | `envoy-gateway` | 0 | Gateway API types and the Envoy Gateway controller; creates the cloud load balancer |
 | `sops-secrets-operator` | 0 | Decrypts the encrypted secrets in `secrets/<cloud>/` inside the cluster |
 | `secrets` | 1 | The encrypted secrets themselves, and the namespaces they go into |
@@ -26,7 +26,9 @@ Everything that runs inside the cluster, installed by Argo CD from this folder. 
 | `keycloak-operator` | 2 | The official Keycloak operator (`vendor/keycloak-operator`) |
 | `gateway` | 3 | `charts/gateway` |
 | `identity` | 3 | `charts/identity`: Keycloak, the realm, the public sign-in route |
-| `hello` | 4 | `charts/hello` |
+| `cluster-console` | 3 | `charts/cluster-console`: the cluster console's sign-in at the Gateway and its Polyclave look (Phase 6.2) |
+| `hello` | 4 | `charts/hello`: the About page, the shared "signed out" page and the Polyclave theme |
+| `headlamp` | 4 | The cluster console at `kube.<domain>` |
 
 ## How a change reaches the cluster
 

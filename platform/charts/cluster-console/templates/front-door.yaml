@@ -1,0 +1,30 @@
+# Sign-in at the Gateway, before any page of the console loads. Envoy Gateway sends a visitor
+# without a session to Keycloak (client cluster-console), keeps the session in its own encrypted
+# cookies, and hands the console the person's ID token as "Authorization: Bearer". The console
+# passes it to the cluster, which trusts Keycloak tokens meant for "kubernetes" (audience mapper)
+# and applies RBAC to that person. kube.<domain>/logout signs out everywhere and lands on
+# app.<domain>/signed-out.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: cluster-console-sign-in
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: {{ .Values.route }}
+  oidc:
+    provider:
+      issuer: {{ printf "https://auth.%s/realms/polyclave" .Values.domain | quote }}
+    clientID: {{ .Values.clientID }}
+    clientSecret:
+      name: cluster-console-oidc
+    scopes: ["openid", "profile", "email"]
+    redirectURL: {{ printf "https://%s.%s/oauth2/callback" .Values.host .Values.domain | quote }}
+    logoutPath: /logout
+    postLogoutRedirect:
+      uri: {{ printf "https://app.%s/signed-out" .Values.domain | quote }}
+    forwardIDToken:
+      header: Authorization
+    refreshToken: true

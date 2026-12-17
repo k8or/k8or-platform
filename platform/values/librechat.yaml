@@ -51,7 +51,7 @@ librechat:
     OPENID_ADMIN_ROLE_PARAMETER_PATH: realm_access.roles
     OPENID_USERNAME_CLAIM: preferred_username
     OPENID_BUTTON_LABEL: Sign in with Polyclave
-    OPENID_AUTO_REDIRECT: "false"
+    OPENID_AUTO_REDIRECT: "true"              # straight to the Polyclave sign-in page, no LibreChat login page (Phase 6.2)
     OPENID_USE_END_SESSION_ENDPOINT: "true"   # signing out of the workspace also ends the Keycloak session
 
     # Conversations are research material: no share links, public or private.

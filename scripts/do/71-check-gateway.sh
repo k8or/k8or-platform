@@ -51,7 +51,7 @@ else
 fi
 
 say "From this server"
-for host in "argocd.$PC_DOMAIN" "auth.$PC_DOMAIN" "app.$PC_DOMAIN"; do
+for host in "deploy.$PC_DOMAIN" "auth.$PC_DOMAIN" "app.$PC_DOMAIN"; do
   code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://$host/" || true)"
   case "$code" in
     000) fail "https://$host/ no answer (connection reset or timeout)" ;;

@@ -1,0 +1,48 @@
+# The front door for the deployment console (Phase 6.2, ADR 0019).
+# 1. Its address is deploy.<domain>; the old address argocd.<domain> sends people there.
+# 2. Its own login page is skipped: /login goes straight to its sign-in (/auth/login), so a
+#    visitor sees only the Polyclave sign-in page. After sign-in it returns to the applications.
+#    An exact path match wins over the console's own route for "/".
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: deploy-old-address
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    polyclave.com/dns: "true"    # keeps argocd.<domain> in DNS while it redirects
+spec:
+  parentRefs:
+    - name: polyclave
+      sectionName: https
+  hostnames:
+    - {{ printf "argocd.%s" .Values.domain | quote }}
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            hostname: {{ printf "deploy.%s" .Values.domain | quote }}
+            statusCode: 301
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: deploy-skip-login-page
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - name: polyclave
+      sectionName: https
+  hostnames:
+    - {{ printf "deploy.%s" .Values.domain | quote }}
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /login
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /auth/login
+            statusCode: 302

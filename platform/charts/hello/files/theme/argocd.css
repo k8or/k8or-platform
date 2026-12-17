@@ -3,7 +3,8 @@
    platform/apps/templates/argocd.yaml when this file changes, so browsers fetch it again).
    Argo CD's own stylesheet loads after this one, so the rules here use "html body" and
    !important to win. Only colors, type, layout and text change: Argo CD's page and its
-   "Log in via Keycloak" button work as before. */
+   "Log in via Polyclave" button work as before. Since Phase 6.2 the Gateway sends /login straight
+   to sign-in, so this page shows only if the console itself routes there. */
 @font-face{font-family:"Geist";src:url("fonts/Geist-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url("fonts/GeistMono-Variable.woff2") format("woff2");font-weight:100 900;font-display:swap}
 
@@ -17,7 +18,7 @@ html body .login .login__content{flex:1 1 58%;float:none!important;width:auto!im
 html body .login .argo__logo{order:0;width:56px!important;height:56px!important;min-height:56px!important;margin:0 0 40px!important;background:url("logo.svg") no-repeat center/contain!important}
 html body .login .login__text{order:1;position:static!important;top:auto!important;margin:0!important;font-size:0!important;line-height:0!important;color:#e8eaf3!important}
 html body .login .login__text::before{content:"Everything here is installed from Git";display:block;font-size:clamp(32px,3.6vw,48px);font-weight:600;letter-spacing:-.02em;line-height:1.1;max-width:16ch;color:#e8eaf3}
-html body .login .login__text::after{content:"Argo CD keeps the Polyclave platform exactly as its repository describes it. Changes go through a pull request, never through this console.";display:block;clear:none;margin-top:20px;font-size:17px;font-weight:400;letter-spacing:0;line-height:1.6;max-width:46ch;color:#9ba3b8}
+html body .login .login__text::after{content:"This console keeps the Polyclave platform exactly as its repository describes it. Changes go through a pull request, never through this console.";display:block;clear:none;margin-top:20px;font-size:17px;font-weight:400;letter-spacing:0;line-height:1.6;max-width:46ch;color:#9ba3b8}
 
 html body .login .login__box{flex:0 0 42%;min-width:360px;width:auto!important;float:none!important;min-height:100vh;margin:0!important;padding:48px!important;background:#f6f7fc!important;display:flex!important;flex-direction:column;justify-content:center;align-items:center}
 html body .login .login__logo{display:none!important}
