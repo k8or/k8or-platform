@@ -247,7 +247,7 @@ Both images are built by GitHub Actions when you push: the council service 0.2.0
 bash scripts/do/61-write-secrets.sh           # CHANGES repo files: adds council-web.sops.yaml, the front end's client secret to keycloak.sops.yaml
 git add -A && git commit -m "Phase 6.1: council front end" && git push
 #   wait for the council-image and council-web-image workflows; make ghcr.io/polyclave/council-web public
-bash scripts/mirror/check-images.sh           # READ-ONLY: includes council:0.2.0 and council-web:0.1.0
+bash scripts/mirror/check-images.sh           # READ-ONLY: includes council:0.2.1 and council-web:0.1.0
 bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster
 ```
 
