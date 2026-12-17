@@ -6,7 +6,8 @@
 #    After sign-in it returns to the applications. Exact and longer path matches, and matches
 #    with a cookie condition, win over the console's own route for "/".
 {{- $host := printf "deploy.%s" .Values.domain }}
-{{- $cookie := "(^|[;,]\\s*)argocd\\.token=" }}
+{{- /* Envoy matches a header regular expression against the whole value */}}
+{{- $cookie := "(.*[;,] ?)?argocd\\.token=.*" }}
 {{- $pages := list (dict "type" "Exact" "value" "/") (dict "type" "PathPrefix" "value" "/applications") (dict "type" "PathPrefix" "value" "/settings") (dict "type" "PathPrefix" "value" "/user-info") }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
