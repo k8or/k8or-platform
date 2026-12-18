@@ -432,6 +432,24 @@ bash scripts/do/93-verify-look.sh             # CHANGES: a test identity's look,
 bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the front end still passes
 ```
 
+## 24. Phase 7.3: the public website on the platform
+
+The website at `polyclave.com` moves from the shared server onto the cluster: its own namespace (`website`) and pods, its pages in the private repository `polyclave/polyclave-website`, deployed by Argo CD on every change to that repository's main branch ([ADR 0025](../adr/0025-public-website-on-the-platform.md)). The Gateway gets listeners and a certificate for the bare domain. Any address that is not a page gets the site's own "not found" page. Gateway chart 0.4.0. No new database. One new secret: the read-only key for the website repository. The runner `phase-7-3-step1` in `polyclave-ops` does all of this in order.
+
+```bash
+# the private repository holds the pages; push them first
+bash scripts/do/67-website-repo-key.sh        # CHANGES: the read-only key (made once), on GitHub, encrypted in platform/secrets/do/
+git add -A && git commit -m "Phase 7.3: the public website on the platform" && git push
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: the website, the Gateway's bare-domain listeners
+bash scripts/do/94-verify-website.sh          # READ-ONLY: the site through the Gateway, before DNS moves
+bash scripts/do/68-website-dns.sh             # CHANGES DNS: <domain> to the Gateway, www to the wildcard (saves the old records)
+bash scripts/do/94-verify-website.sh --dns    # READ-ONLY: the same, with public DNS pointing here
+```
+
+To publish a page change later: commit and push to the website repository's main branch. Argo CD deploys it within about three minutes, and the pods roll over with no gap.
+
+On a rebuild of the platform, run `67-website-repo-key.sh` before `42-deploy-platform.sh` (it keeps the key it finds in `~/.polyclave/`).
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:

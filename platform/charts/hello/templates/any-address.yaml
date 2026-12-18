@@ -1,7 +1,7 @@
 # Any other address under <domain> (Phase 6.3, ADR 0020): jack.<domain> and every other name
 # without a route of its own shows the Polyclave "not found" page (404), which leads to the About
 # page. external-dns publishes one wildcard DNS record, *.<domain>; names that have their own
-# record (the apps, www, mail) keep it, since an exact DNS name always wins over the wildcard, and
+# record (the apps, mail) keep it, since an exact DNS name always wins over the wildcard, and
 # every route with an exact name wins over this one at the Gateway. The certificate already
 # covers *.<domain>. Only one level: a.b.<domain> is not covered.
 apiVersion: gateway.networking.k8s.io/v1
@@ -23,7 +23,8 @@ spec:
         - name: hello
           port: 80
 ---
-# www.<domain> goes to <domain> itself, when its name reaches this platform.
+# www.<domain> goes to <domain> itself. Since Phase 7.3 www has no DNS record of its own: the
+# wildcard brings it here, and the website answers at <domain> (ADR 0025).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

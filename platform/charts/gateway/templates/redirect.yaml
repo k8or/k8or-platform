@@ -1,4 +1,5 @@
-# Every plain-HTTP request is sent to HTTPS. No DNS annotation: this route never creates records.
+# Every plain-HTTP request is sent to HTTPS, for *.<domain> and for <domain> itself.
+# No DNS annotation: this route never creates records.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -8,6 +9,8 @@ spec:
   parentRefs:
     - name: polyclave
       sectionName: http
+    - name: polyclave
+      sectionName: http-apex
   rules:
     - filters:
         - type: RequestRedirect

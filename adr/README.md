@@ -26,3 +26,4 @@ Each significant decision, with its context, the choice made and its consequence
 - [0022 Service boundaries: each piece of business logic in its own service and database](0022-service-boundaries.md)
 - [0023 Scenarios, scored points and the person's call](0023-scenarios-and-calls.md)
 - [0024 Each person's look: density and theme](0024-each-persons-look.md)
+- [0025 The public website runs on the platform, from a private repository](0025-public-website-on-the-platform.md)

@@ -14,6 +14,13 @@ domain: polyclave.com       # set from PC_DOMAIN; services are <name>.<domain>
 # then set it to false so Keycloak is the only way in (Phase 3 guide). Off since Phase 3.
 argocdLocalAdmin: false
 
+# The public website at <domain> (Phase 7.3, ADR 0025): pages in a private repository,
+# read by Argo CD over SSH with a read-only deploy key; main is what is live.
+website:
+  repoURL: git@github.com:polyclave/polyclave-website.git
+  revision: main
+  namespace: website        # the only namespace the Gateway lets use <domain> itself
+
 chartRegistry: ghcr.io/polyclave/charts   # our mirror; Argo CD pulls charts only from here
 
 charts:

@@ -1,5 +1,5 @@
 apiVersion: v2
 name: polyclave-gateway
-description: Shared HTTPS entry point for the Polyclave platform, its certificate issuers and the HTTP-to-HTTPS redirect.
+description: Shared HTTPS entry point for the Polyclave platform and its public website, its certificate issuers and the HTTP-to-HTTPS redirect.
 type: application
-version: 0.3.0
+version: 0.4.0

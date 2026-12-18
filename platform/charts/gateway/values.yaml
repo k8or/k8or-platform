@@ -6,6 +6,9 @@ domain: polyclave.com
 # letsencrypt-staging has generous rate limits but browsers do not trust it; use it when testing.
 issuer: letsencrypt-prod
 
+# The only namespace whose routes may use <domain> itself: the public website (Phase 7.3)
+websiteNamespace: website
+
 # Per-cloud load balancer settings
 do:
   loadBalancerName: polyclave-do-gateway

@@ -1,6 +1,6 @@
 # Administrator handbook
 
-**Document version:** 1.11 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
+**Document version:** 1.12 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
 
 How people sign in to Polyclave, and every procedure an administrator follows: enrolling a passkey, adding and removing administrators, recovering from a lockout, rotating the emergency password and reviewing the records. Read it once before you become an administrator, and keep it at hand.
 
@@ -209,6 +209,14 @@ Rules:
 - **Provider keys** (DigitalOcean inference, Gemini) are in `~/.polyclave/do.env` on the admin server and, encrypted, in Git. To replace one: change it in `do.env`, run `61-write-secrets.sh`, commit, push; the gateway restarts with it. Then delete the old key in the provider's console.
 - **If a key leaks:** revoke it (`80-gateway.sh revoke NAME`), check `80-gateway.sh keys` for its spend, and give the app a new one.
 - **Prices:** the gateway counts spend from the prices in `values.yaml`. When a provider changes a price, change it there too. Check each provider's own bill monthly against `80-gateway.sh status`. The catalog reads the same prices, makers and data terms from the gateway every 10 minutes, so estimates follow the change.
+
+## Public website
+
+The website at `https://<domain>` is deployed by Argo CD from the private repository `polyclave/polyclave-website` ([ADR 0025](../../adr/0025-public-website-on-the-platform.md)). To publish a change, push to its main branch; Argo CD deploys it within about three minutes (`kubectl -n argocd get application website` shows the revision). To go back, revert the commit and push.
+
+- **The read-only key** Argo CD uses for that repository is `~/.polyclave/website-deploy-key` on the admin server and, encrypted, `platform/secrets/do/argocd-repo-website.sops.yaml`. It can read the website repository and nothing else. If it leaks: delete it under the repository's Settings, Deploy keys, remove the two key files, run `67-website-repo-key.sh`, commit, push, deploy.
+- **DNS:** `<domain>` itself is set by `68-website-dns.sh` (`--check` only reports); `www` has no record of its own. Before changing anything, the script saves the zone's records in `~/.polyclave/dns-<domain>-<time>.json`.
+- **Check it:** `bash scripts/do/94-verify-website.sh --dns`.
 
 ## Workspace
 

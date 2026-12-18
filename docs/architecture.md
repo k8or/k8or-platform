@@ -1,6 +1,6 @@
 # Architecture
 
-**Document version:** 1.4 · **Author:** Raj Mars Marni
+**Document version:** 1.5 · **Author:** Raj Mars Marni
 
 Polyclave runs on one Kubernetes cluster (DigitalOcean) with a managed PostgreSQL cluster on the private network. People reach it only over HTTPS through the Gateway; every service below the front ends is internal. Business logic lives in services of its own, each with its own database, and the front end holds no business rules ([ADR 0022](../adr/0022-service-boundaries.md)).
 
@@ -11,6 +11,7 @@ flowchart LR
   person["Person<br/>browser"] -->|HTTPS| gw["Gateway<br/>(public entry)"]
   gw --> web["council-web<br/>pages, session,<br/>backend for the front end"]
   gw --> kc["Keycloak<br/>sign-in"]
+  gw --> site["website<br/>public pages at &lt;domain&gt;"]
   web -->|"LIBRARY_API_KEY"| lib["library<br/>folders, rules, places,<br/>tags, archive, saved briefs"]
   web -->|"COUNCIL_API_KEY"| council["council<br/>runs, seats, clerk,<br/>decision records"]
   web -->|"CATALOG_API_KEY"| cat["catalog<br/>models, prices, typical answers,<br/>estimates, budget"]
@@ -38,6 +39,9 @@ Phase 7.0's folders moved from the council database to the library with `scripts
 | `catalog` | the models a council can use, prices, what each provider keeps (read from the gateway), typical answers, estimates, the month's budget | `catalog` | `catalog.catalog.svc:8000` | `CATALOG_API_KEY` |
 | model gateway | every model call, app keys, monthly budgets; the one place for models and prices (`platform/charts/models/values.yaml`) | `litellm` | `litellm.models.svc:4000` | per-app gateway keys |
 | Keycloak | people, groups, sign-in | `keycloak` | `auth.<domain>` (public; master realm never) | n/a |
+| `website` | the public website's pages; no business logic, no data | none | `<domain>` (public); `www.<domain>` sends there | n/a |
+
+The website's pages are not in this repository: they live in the private repository `polyclave/polyclave-website`, which Argo CD reads with a read-only deploy key and deploys on every change to its main branch ([ADR 0025](../adr/0025-public-website-on-the-platform.md)).
 
 Each database has its own user, granted rights on that database only (`scripts/do/63-grant-db-access.sh`). Keys and database addresses are in encrypted secrets written by `scripts/do/61-write-secrets.sh`.
 
