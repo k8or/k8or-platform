@@ -260,7 +260,8 @@ The catalog service (`apps/catalog`, Phase 7.1, [ADR 0022](../../adr/0022-servic
 - **Models** come from the gateway (`platform/charts/models/values.yaml`: `maker`, `usdPerMillion`, `dataTerms`). To add or change a model, change that file; nothing else.
 - **Budget:** the council's monthly limit is `budgetUsd` in `platform/charts/catalog/values.yaml`, the same figure as the council key's `maxUsd` in the models chart (change both together). A run whose typical cost is more than is left this month is refused before it starts (HTTP 402, with the figures); the gateway's own limit still stops spending in any case. The month is the calendar month (UTC).
 - **What it learns:** after each run the council reports its cost and, for each answer, the model, tokens and seconds. Never text. A run missed while the catalog was down is reported within five minutes.
-- **If the catalog is down:** runs still go ahead (the gateway's limit applies); estimates are not shown.
+- **If the catalog is down:** runs with the default models still go ahead (the gateway's limit applies); estimates are not shown; a brief with other picked models is refused until it is back.
+- **Picking models** (Phase 7.1): on the brief page each person can turn seats off and pick the model in each seat and the clerk's from the catalog's list. Folder rules still hold: roles a folder leaves out stay off, and in a zero-retention folder only models whose provider keeps nothing can be picked. Each record names the models that answered. To offer a model, add it to the models chart; to stop offering one, remove it there (old records keep its name).
 
 | Task | How |
 | --- | --- |
@@ -326,4 +327,5 @@ Accounts, group membership and credentials are not in the file (apart from the f
 | 1.9 | 2026-12 | Phase 6.3: addresses that do not exist (the wildcard record and the not-found page); the front door's session-cookie check. |
 | 1.10 | 2026-12 | Phase 7.0: folders, tags and archive for decision records; who sees what; seat rules and zero-retention folders. |
 | 1.11 | 2026-12 | Phase 7.1 step 1: folders kept by the library service in its own database; empty lists after an upgrade; the library down. |
+| 1.13 | 2026-12 | Phase 7.1 step 3a: picking seats and models on the brief page, the estimate and the budget there, the account menu. |
 | 1.12 | 2026-12 | Phase 7.1 step 2: the catalog service, models and prices from the gateway, the council's monthly budget checked before a run, the catalog's gateway key. |

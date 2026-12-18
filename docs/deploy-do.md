@@ -349,6 +349,20 @@ bash scripts/do/91-verify-catalog.sh          # READ-ONLY: the exit test (calls 
 bash scripts/do/89-verify-folders.sh          # CHANGES: one one-seat run (about a cent); folders still pass
 ```
 
+## 18. Phase 7.1 step 3a: pick seats and models, the estimate, the account menu
+
+The brief page lets each person turn seats off and pick the model in each seat and the clerk's, shows the estimate and what is left of the month's budget, and refuses what the folder's rules or the budget do not allow. The account menu under the initials shows who is signed in and how. New versions: council 0.6.0, council-web 0.3.0, catalog 0.2.0, library 0.2.0. No new database, secret or key.
+
+```bash
+git add -A && git commit -m "Phase 7.1 step 3a: pick seats and models" && git push
+#   wait for council-image, council-web-image, catalog-image and library-image
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: the four new versions
+bash scripts/do/91-verify-catalog.sh          # READ-ONLY: the catalog, and an estimate for picked seats and models
+bash scripts/do/89-verify-folders.sh          # CHANGES: one one-seat run (about a cent); folders still pass
+bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the front end still passes
+```
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:

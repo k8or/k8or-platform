@@ -1,6 +1,6 @@
 # Architecture
 
-**Document version:** 1.1 · **Author:** Raj Mars Marni
+**Document version:** 1.2 · **Author:** Raj Mars Marni
 
 Polyclave runs on one Kubernetes cluster (DigitalOcean) with a managed PostgreSQL cluster on the private network. People reach it only over HTTPS through the Gateway; every service below the front ends is internal. Business logic lives in services of its own, each with its own database, and the front end holds no business rules ([ADR 0022](../adr/0022-service-boundaries.md)).
 
@@ -51,12 +51,12 @@ sequenceDiagram
   participant C as council
   participant K as catalog
   participant G as model gateway
-  B->>W: brief + folder
-  W->>C: run (person from the session, folder)
+  B->>W: brief, folder, seats and models picked
+  W->>C: run (person from the session, folder, the pick)
   C->>L: constraints for this person and folder
   L-->>C: roles allowed, zero-retention, confidential
-  C->>K: estimate for those seats
-  K-->>C: about, at most, fits the month's budget?
+  C->>K: estimate for those seats and models
+  K-->>C: about, at most, fits the month's budget? each model allowed here?
   C->>G: the brief, to the allowed seats only
   G-->>C: answers, then the clerk's summary
   C->>C: save the record with a copy of the rules
@@ -85,5 +85,6 @@ A record the library has not been told about yet is shown nowhere. The council f
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.2 | 2026-12 | Phase 7.1 step 3a: the seats and models a person picks travel with the brief; the catalog checks each model. |
 | 1.1 | 2026-12 | Phase 7.1 step 2: the catalog service, its calls, and its part in a brief. |
 | 1.0 | 2026-12 | First version: the services after Phase 7.1 step 1 (library service), how they call each other, a brief in a folder, a list of records. |
