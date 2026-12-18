@@ -1,6 +1,6 @@
 # Architecture
 
-**Document version:** 1.3 · **Author:** Raj Mars Marni
+**Document version:** 1.4 · **Author:** Raj Mars Marni
 
 Polyclave runs on one Kubernetes cluster (DigitalOcean) with a managed PostgreSQL cluster on the private network. People reach it only over HTTPS through the Gateway; every service below the front ends is internal. Business logic lives in services of its own, each with its own database, and the front end holds no business rules ([ADR 0022](../adr/0022-service-boundaries.md)).
 
@@ -34,7 +34,7 @@ Phase 7.0's folders moved from the council database to the library with `scripts
 | --- | --- | --- | --- | --- |
 | `council-web` | pages, the session, the backend for the front end; no business rules | none | `council.<domain>` (public, signed in) | session cookie |
 | `council` | runs, seats, the clerk, decision records | `council` | `council.council.svc:8000` | `COUNCIL_API_KEY` |
-| `library` | folders and their rules, where records sit, tags, archive, saved briefs | `library` | `library.library.svc:8000` | `LIBRARY_API_KEY` |
+| `library` | folders and their rules, where records sit, tags, archive, saved briefs, saved councils, each person's look (density and theme) | `library` | `library.library.svc:8000` | `LIBRARY_API_KEY` |
 | `catalog` | the models a council can use, prices, what each provider keeps (read from the gateway), typical answers, estimates, the month's budget | `catalog` | `catalog.catalog.svc:8000` | `CATALOG_API_KEY` |
 | model gateway | every model call, app keys, monthly budgets; the one place for models and prices (`platform/charts/models/values.yaml`) | `litellm` | `litellm.models.svc:4000` | per-app gateway keys |
 | Keycloak | people, groups, sign-in | `keycloak` | `auth.<domain>` (public; master realm never) | n/a |
@@ -87,6 +87,7 @@ A record the library has not been told about yet is shown nowhere. The council f
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.4 | 2026-12 | Phase 7.2 step 1: each person's look is kept by the library; the front end writes it on every page it serves (ADR 0024). |
 | 1.3 | 2026-12 | Phase 7.1 step 3b-1: scenarios and the person's calls, inside the council service. |
 | 1.2 | 2026-12 | Phase 7.1 step 3a: the seats and models a person picks travel with the brief; the catalog checks each model. |
 | 1.1 | 2026-12 | Phase 7.1 step 2: the catalog service, its calls, and its part in a brief. |

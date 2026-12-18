@@ -391,6 +391,20 @@ bash scripts/do/89-verify-folders.sh          # CHANGES: one one-seat run (about
 bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the front end still passes
 ```
 
+## 21. Phase 7.2 step 1: each person's look
+
+Two settings in the account menu, kept by the library for each person: density (compact, the new default, or comfortable, the earlier look) and theme (light, the default, dark, or system). Every signed-in page opens in the person's look ([ADR 0024](../adr/0024-each-persons-look.md)). New versions: library 0.4.0 (adds the table `preferences` on start), council-web 0.6.0. No new database, secret or key.
+
+```bash
+git add -A && git commit -m "Phase 7.2 step 1: each person's look" && git push
+#   wait for library-image and council-web-image
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: the two new versions
+bash scripts/do/93-verify-look.sh             # CHANGES: a test identity's look, set then reset; the exit test
+bash scripts/do/89-verify-folders.sh          # CHANGES: one one-seat run (about a cent); the library still passes
+bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the front end still passes
+```
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:

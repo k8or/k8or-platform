@@ -1,6 +1,6 @@
 # Administrator handbook
 
-**Document version:** 1.10 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
+**Document version:** 1.11 · **Applies to:** v0.2 Phase 3 and later · **Owner:** Raj Mars Marni
 
 How people sign in to Polyclave, and every procedure an administrator follows: enrolling a passkey, adding and removing administrators, recovering from a lockout, rotating the emergency password and reviewing the records. Read it once before you become an administrator, and keep it at hand.
 
@@ -262,6 +262,7 @@ The catalog service (`apps/catalog`, Phase 7.1, [ADR 0022](../../adr/0022-servic
 - **What it learns:** after each run the council reports its cost and, for each answer, the model, tokens and seconds. Never text. A run missed while the catalog was down is reported within five minutes.
 - **If the catalog is down:** runs with the default models still go ahead (the gateway's limit applies); estimates are not shown; a brief with other picked models is refused until it is back.
 - **Scenarios** (Phase 7.1, [ADR 0023](../../adr/0023-scenarios-and-calls.md)): One model, Draft and check, Focused council and Full council (with round 2). Their prompts are in `platform/charts/council/files/council.yaml` (`scenarios`); change them there, in a pull request. On each record the person who convened it accepts, rejects or edits each scored point and writes the final decision; nobody else can. Saved councils are kept by the library (table `councils`), private to each person, up to 20 each; a saved council naming a model that has since been removed from the models chart is refused when used, with the reason, and the person picks another model. Check: `bash scripts/do/92-verify-scenarios.sh` (three short runs, a few cents).
+- **Each person's look** (Phase 7.2, [ADR 0024](../../adr/0024-each-persons-look.md)): density (compact, the default, or comfortable) and theme (light, the default, dark, or system), changed by each person in the account menu and kept by the library (table `preferences`). Nothing to administer: there is no setting for everyone, and no administrator changes another person's look. Check: `bash scripts/do/93-verify-look.sh` (no model, no cost).
 - **Picking models** (Phase 7.1): on the brief page each person can turn seats off and pick the model in each seat and the clerk's from the catalog's list. Folder rules still hold: roles a folder leaves out stay off, and in a zero-retention folder only models whose provider keeps nothing can be picked. Each record names the models that answered. To offer a model, add it to the models chart; to stop offering one, remove it there (old records keep its name).
 
 | Task | How |
