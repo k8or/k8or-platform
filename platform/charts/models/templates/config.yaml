@@ -23,6 +23,9 @@ data:
           output_cost_per_token: {{ divf .usdPerMillion.output 1000000 }}
         model_info:
           seat: {{ .seat | quote }}
+          # read by the catalog service (GET /model/info): who made it and what its provider keeps
+          maker: {{ .maker | quote }}
+          data_terms: {{ .dataTerms | quote }}
     {{- end }}
 
     litellm_settings:

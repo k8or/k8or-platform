@@ -18,10 +18,14 @@
 #   cluster-console-oidc  the cluster console's front door at the Gateway (Phase 6.2): the secret of
 #                         the Keycloak client cluster-console (generated once), namespace headlamp
 #   council-web-env       the council front end (Phase 6.1): its Keycloak client secret, the key that
-#                         signs its session cookie, and the council key (all generated once)
+#                         signs its session cookie, the council, library and catalog keys (all generated once)
 #   council-env           the council service (Phase 5): the key the workspace presents to it, its
 #                         own gateway key (both generated once; the workspace gets the first one
-#                         too) and its database login (from OpenTofu; skipped until it exists)
+#                         too), the library and catalog keys, and its database login (from OpenTofu; skipped until it exists)
+#   library-env           the library service (Phase 7.1): the key the council and the front end present
+#                         to it (generated once) and its database login (from OpenTofu; skipped until it exists)
+#   catalog-env           the catalog service (Phase 7.1): the key the council and the front end present to
+#                         it, its own gateway key (both generated once) and its database login (from OpenTofu)
 # Generated values are kept on re-runs; a file is rewritten only when its content changes.
 # To replace a generated value on purpose, name it in ROTATE, for example:
 #   ROTATE=keycloak-bootstrap-admin.password bash scripts/do/61-write-secrets.sh
@@ -182,13 +186,25 @@ write("headlamp.sops.yaml", sops_secret("headlamp", "headlamp", [
     # the Gateway's sign-in in front of the cluster console; Envoy Gateway reads "client-secret"
     {"name": "cluster-console-oidc", "stringData": {"client-secret": cluster_console_secret}}]))
 
+# The key the council service and the front end present to the library service (ADR 0022):
+# in all three secrets, generated once.
+lb_old = existing(f"{out_dir}/library.sops.yaml")
+library_api_key = keep(lb_old, "library-env", "LIBRARY_API_KEY", "sk-" + gen(40))
+# The key the council service and the front end present to the catalog service (Phase 7.1).
+ct_old = existing(f"{out_dir}/catalog.sops.yaml")
+catalog_api_key = keep(ct_old, "catalog-env", "CATALOG_API_KEY", "sk-" + gen(40))
+
 cw_old = existing(f"{out_dir}/council-web.sops.yaml")
 write("council-web.sops.yaml", sops_secret("council-web", "council-web", [
     {"name": "council-web-env", "stringData": {
         "OIDC_CLIENT_SECRET": council_web_secret,
         # signs the session cookie: rotating it signs everyone out of the council front end
         "SESSION_SECRET": keep(cw_old, "council-web-env", "SESSION_SECRET", secrets.token_hex(32)),
-        "COUNCIL_API_KEY": council_api_key}}]))
+        "COUNCIL_API_KEY": council_api_key,
+        # the key the front end presents to the library service (folders, saved briefs; ADR 0022)
+        "LIBRARY_API_KEY": library_api_key,
+        # the key the front end presents to the catalog service (models, prices, the budget)
+        "CATALOG_API_KEY": catalog_api_key}}]))
 
 if "council" in tofu["postgres_passwords"]["value"]:
     from urllib.parse import quote
@@ -197,11 +213,37 @@ if "council" in tofu["postgres_passwords"]["value"]:
             "COUNCIL_API_KEY": council_api_key,
             # the council's own key to the model gateway, registered by 82-gateway-keys.sh
             "GATEWAY_KEY": keep(co_old, "council-env", "GATEWAY_KEY", "sk-" + gen(40)),
+            "LIBRARY_API_KEY": library_api_key,
+            "CATALOG_API_KEY": catalog_api_key,
             "DATABASE_URL": "postgresql://council:{}@{}:25060/council?sslmode=require".format(
                 quote(tofu["postgres_passwords"]["value"]["council"], safe=""),
                 tofu["postgres_private_host"]["value"])}}]))
 else:
     print("    WARN  no council database in the OpenTofu outputs yet: the council's secret is skipped (Phase 5; run 20 and 21 first)")
+
+if "library" in tofu["postgres_passwords"]["value"]:
+    from urllib.parse import quote
+    write("library.sops.yaml", sops_secret("library", "library", [
+        {"name": "library-env", "stringData": {
+            "LIBRARY_API_KEY": library_api_key,
+            "DATABASE_URL": "postgresql://library:{}@{}:25060/library?sslmode=require".format(
+                quote(tofu["postgres_passwords"]["value"]["library"], safe=""),
+                tofu["postgres_private_host"]["value"])}}]))
+else:
+    print("    WARN  no library database in the OpenTofu outputs yet: the library's secret is skipped (Phase 7.1; run 20 and 21 first)")
+
+if "catalog" in tofu["postgres_passwords"]["value"]:
+    from urllib.parse import quote
+    write("catalog.sops.yaml", sops_secret("catalog", "catalog", [
+        {"name": "catalog-env", "stringData": {
+            "CATALOG_API_KEY": catalog_api_key,
+            # the catalog's own key to the model gateway (reads the model list), registered by 82-gateway-keys.sh
+            "GATEWAY_KEY": keep(ct_old, "catalog-env", "GATEWAY_KEY", "sk-" + gen(40)),
+            "DATABASE_URL": "postgresql://catalog:{}@{}:25060/catalog?sslmode=require".format(
+                quote(tofu["postgres_passwords"]["value"]["catalog"], safe=""),
+                tofu["postgres_private_host"]["value"])}}]))
+else:
+    print("    WARN  no catalog database in the OpenTofu outputs yet: the catalog's secret is skipped (Phase 7.1; run 20 and 21 first)")
 
 if "mongo_private_uri" in tofu and "mongo_password" in tofu:
     from urllib.parse import quote, urlsplit, urlunsplit, parse_qsl, urlencode
