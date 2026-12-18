@@ -378,6 +378,19 @@ bash scripts/do/89-verify-folders.sh          # CHANGES: one one-seat run (about
 bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the front end still passes
 ```
 
+## 20. Phase 7.1 step 3b-2: saved councils
+
+On the brief page "+ Save this council" keeps the scenario, seats and models under a name; your councils show as chips there and in the account menu, where one can be made the default (every new brief starts with it). Kept by the library service ([ADR 0023](../adr/0023-scenarios-and-calls.md)). New versions: library 0.3.0 (adds the table `councils` on start), council-web 0.5.0.
+
+```bash
+git add -A && git commit -m "Phase 7.1 step 3b-2: saved councils" && git push
+#   wait for library-image and council-web-image
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: the two new versions
+bash scripts/do/89-verify-folders.sh          # CHANGES: one one-seat run (about a cent); the library still passes
+bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the front end still passes
+```
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:
