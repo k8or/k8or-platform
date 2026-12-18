@@ -419,6 +419,19 @@ bash scripts/do/92-verify-scenarios.sh        # CHANGES: three short runs (a few
 bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the front end still passes
 ```
 
+## 23. Phase 7.2 step 3: the compact brief page and live session
+
+In the compact look, a new brief shows the brief on the left, the council drawn in the middle (the clerk at the center, wired to each seat; seats that sit out the scenario are greyed; click one to pick its model) and the estimate on the right. A live session shows each seat as a panel with a few lines of its answer, its cost and time, how far the run got as a thin line, an events log, and cost and time against the estimate. Comfortable and phones keep the earlier layout. New version: council-web 0.8.0. No new database, secret or key.
+
+```bash
+git add -A && git commit -m "Phase 7.2 step 3: the compact brief page and live session" && git push
+#   wait for council-web-image
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: the new version
+bash scripts/do/93-verify-look.sh             # CHANGES: a test identity's look, set then reset; the exit test
+bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the front end still passes
+```
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:
