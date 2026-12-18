@@ -391,6 +391,47 @@ bash scripts/do/89-verify-folders.sh          # CHANGES: one one-seat run (about
 bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the front end still passes
 ```
 
+## 21. Phase 7.2 step 1: each person's look
+
+Two settings in the account menu, kept by the library for each person: density (compact, the new default, or comfortable, the earlier look) and theme (light, the default, dark, or system). Every signed-in page opens in the person's look ([ADR 0024](../adr/0024-each-persons-look.md)). New versions: library 0.4.0 (adds the table `preferences` on start), council-web 0.6.0. No new database, secret or key.
+
+```bash
+git add -A && git commit -m "Phase 7.2 step 1: each person's look" && git push
+#   wait for library-image and council-web-image
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: the two new versions
+bash scripts/do/93-verify-look.sh             # CHANGES: a test identity's look, set then reset; the exit test
+bash scripts/do/89-verify-folders.sh          # CHANGES: one one-seat run (about a cent); the library still passes
+bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the front end still passes
+```
+
+## 22. Phase 7.2 step 2: the compact records list and record
+
+In the compact look, a folder shows the folders down the left, its records as dense rows and the picked record in a preview pane (`J` and `K` move, `Enter` opens); a record shows its points as a table, with the estimate beside the actual cost and time. Comfortable and phones keep the cards. The council's record summaries now say each record's scenario and how far the person's calls have got (counts only). New versions: council 0.8.0, council-web 0.7.0. No new database, secret or key.
+
+```bash
+git add -A && git commit -m "Phase 7.2 step 2: the compact records list and record" && git push
+#   wait for council-image and council-web-image
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: the two new versions
+bash scripts/do/93-verify-look.sh             # CHANGES: a test identity's look, set then reset; the exit test
+bash scripts/do/92-verify-scenarios.sh        # CHANGES: three short runs (a few cents); scenarios still pass
+bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the front end still passes
+```
+
+## 23. Phase 7.2 step 3: the compact brief page and live session
+
+In the compact look, a new brief shows the brief on the left, the council drawn in the middle (the clerk at the center, wired to each seat; seats that sit out the scenario are greyed; click one to pick its model) and the estimate on the right. A live session shows each seat as a panel with a few lines of its answer, its cost and time, how far the run got as a thin line, an events log, and cost and time against the estimate. Comfortable and phones keep the earlier layout. New version: council-web 0.8.0. No new database, secret or key.
+
+```bash
+git add -A && git commit -m "Phase 7.2 step 3: the compact brief page and live session" && git push
+#   wait for council-web-image
+bash scripts/mirror/check-images.sh           # READ-ONLY
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: the new version
+bash scripts/do/93-verify-look.sh             # CHANGES: a test identity's look, set then reset; the exit test
+bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the front end still passes
+```
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:
