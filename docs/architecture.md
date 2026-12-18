@@ -1,6 +1,6 @@
 # Architecture
 
-**Document version:** 1.2 · **Author:** Raj Mars Marni
+**Document version:** 1.3 · **Author:** Raj Mars Marni
 
 Polyclave runs on one Kubernetes cluster (DigitalOcean) with a managed PostgreSQL cluster on the private network. People reach it only over HTTPS through the Gateway; every service below the front ends is internal. Business logic lives in services of its own, each with its own database, and the front end holds no business rules ([ADR 0022](../adr/0022-service-boundaries.md)).
 
@@ -66,6 +66,8 @@ sequenceDiagram
   W-->>B: the run, then the record
 ```
 
+Scenarios ([ADR 0023](../adr/0023-scenarios-and-calls.md)) change only who answers and in what order inside the council service: Draft and check runs the check after the draft; a full council adds round 2 before the clerk. The person's calls on a record's points and the final decision are kept by the council with the record; the front end checks with the library that the person can see the record first.
+
 ## A list of records
 
 1. The front end asks the library which record ids this person sees in this view (`/v1/selection`: a folder, Unfiled, all or the archive, and a tag).
@@ -85,6 +87,7 @@ A record the library has not been told about yet is shown nowhere. The council f
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.3 | 2026-12 | Phase 7.1 step 3b-1: scenarios and the person's calls, inside the council service. |
 | 1.2 | 2026-12 | Phase 7.1 step 3a: the seats and models a person picks travel with the brief; the catalog checks each model. |
 | 1.1 | 2026-12 | Phase 7.1 step 2: the catalog service, its calls, and its part in a brief. |
 | 1.0 | 2026-12 | First version: the services after Phase 7.1 step 1 (library service), how they call each other, a brief in a folder, a list of records. |
