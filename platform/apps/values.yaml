@@ -70,11 +70,5 @@ charts:
     upstream: https://kubernetes-sigs.github.io/headlamp/
     namespace: headlamp
 
-  librechat:
-    chart: librechat
-    version: 3.2.4            # LibreChat v0.8.9, the research workspace at chat.<domain> (Phase 5)
-    upstream: oci://ghcr.io/librechat-ai/librechat-chart/librechat
-    namespace: librechat
-
 # Not a chart: the Keycloak operator is vendored as manifests in platform/vendor/keycloak-operator
 # (version 26.8.2); its images are listed in mirror/images.txt like every other image.

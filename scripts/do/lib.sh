@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 # lib.sh — shared helpers for the DigitalOcean scripts. Sourced, never run directly.
 # Works in Git Bash on Windows, Linux and macOS.
+# The scripts run the platform for one deployment: its settings file, in the deployment's own
+# repository, is K8OR_DEPLOY in do.env (see load_deploy below and examples/deploy-values.yaml).
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[1]:-$0}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -56,6 +58,7 @@ load_env() {
   for v in DIGITALOCEAN_TOKEN SPACES_ACCESS_KEY_ID SPACES_SECRET_ACCESS_KEY TF_VAR_state_passphrase PC_STATE_BUCKET PC_BACKUPS_BUCKET; do
     [ -n "${!v:-}" ] || die "$v is empty in $ENV_FILE"
   done
+  load_deploy
   # Cluster settings: the defaults below are the only place they are defined.
   # Override any of them in do.env. Every script and every OpenTofu run reads them from here.
   PC_REGION="${PC_REGION:-sfo3}"
@@ -66,7 +69,7 @@ load_env() {
   PC_NODE_MAX="${PC_NODE_MAX:-4}"
   PC_POSTGRES_SIZE="${PC_POSTGRES_SIZE:-db-s-1vcpu-2gb}"
   PC_MONGO_SIZE="${PC_MONGO_SIZE:-db-s-1vcpu-1gb}"
-  PC_DOMAIN="${PC_DOMAIN:-polyclave.com}"
+  PC_DOMAIN="${PC_DOMAIN:-$(deploy_value domain)}"
   PC_CLUSTER_SSO="${PC_CLUSTER_SSO:-off}"   # on: sign in to the cluster through Keycloak (Phase 3)
   case "$PC_CLUSTER_SSO" in on|off) : ;; *) die "PC_CLUSTER_SSO in $ENV_FILE must be on or off" ;; esac
   CLUSTER_NAME="$PC_NAME-do"
@@ -136,16 +139,51 @@ use_cluster() {
   kubectl get --raw /readyz >/dev/null 2>&1 || die "cannot reach the cluster with $KUBECONFIG_DO."
 }
 
-# apps_value PATH -> a value from platform/apps/values.yaml by dotted path,
-# for example: apps_value charts.argocd.version   or   apps_value git.repoURL
-apps_value() {
-  python3 - "$REPO_DIR/platform/apps/values.yaml" "$1" <<'PY'
+# ------------------------------------------------------------------ the deployment
+# load_deploy -> reads K8OR_DEPLOY (set in do.env): the path of the deployment's settings file,
+# for example ~/github/polyclave/deploy/do/platform-values.yaml. Sets
+#   DEPLOY_VALUES  that file          DEPLOY_DIR   the deployment's repository on this machine
+#   SECRETS_DIR    its encrypted secrets (secrets.path)    ROOT_APP  the root Application (deployment.name)
+load_deploy() {
+  [ -n "${K8OR_DEPLOY:-}" ] || die "K8OR_DEPLOY is not set in $ENV_FILE: the path of your deployment's settings file (see examples/deploy-values.yaml)"
+  DEPLOY_VALUES="${K8OR_DEPLOY/#\~/$HOME}"
+  [ -f "$DEPLOY_VALUES" ] || die "K8OR_DEPLOY in $ENV_FILE: $DEPLOY_VALUES not found"
+  DEPLOY_DIR="$(git -C "$(dirname "$DEPLOY_VALUES")" rev-parse --show-toplevel 2>/dev/null)" \
+    || die "$DEPLOY_VALUES is not inside a Git repository"
+  SECRETS_DIR="$DEPLOY_DIR/$(deploy_value secrets.path)"
+  ROOT_APP="$(deploy_value deployment.name)"
+  export DEPLOY_VALUES DEPLOY_DIR SECRETS_DIR ROOT_APP
+}
+
+# yaml_value FILE... PATH -> a value by dotted path from the files merged in order (later wins);
+# lists print one item per line
+yaml_value() {
+  python3 - "$@" <<'PY'
 import sys, yaml
-v = yaml.safe_load(open(sys.argv[1]))
-for part in sys.argv[2].split("."):
+def merge(a, b):
+    if isinstance(a, dict) and isinstance(b, dict):
+        return {**a, **{k: merge(a.get(k), v) for k, v in b.items()}}
+    return b
+v = {}
+for f in sys.argv[1:-1]:
+    v = merge(v, yaml.safe_load(open(f)) or {})
+for part in sys.argv[-1].split("."):
     v = v[part]
-print(v)
+print("\n".join(map(str, v)) if isinstance(v, list) else v)
 PY
+}
+
+# deploy_value PATH -> a value from the deployment's settings file, for example: deploy_value domain
+deploy_value() { yaml_value "$DEPLOY_VALUES" "$1"; }
+
+# apps_value PATH -> a value of the platform's root chart (platform/apps/values.yaml) as the
+# deployment sets it (its settings file wins), for example: apps_value charts.argocd.version
+apps_value() {
+  if [ -n "${DEPLOY_VALUES:-}" ]; then
+    yaml_value "$REPO_DIR/platform/apps/values.yaml" "$DEPLOY_VALUES" "$1"
+  else
+    yaml_value "$REPO_DIR/platform/apps/values.yaml" "$1"
+  fi
 }
 
 # run_with_timer "label" CMD... -> runs CMD with its output in a log, showing an elapsed clock;
