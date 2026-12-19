@@ -107,10 +107,11 @@ EOF
 confirm "Deploy?" || { echo "Aborted, nothing changed."; exit 0; }
 
 if [ -n "$CURRENT" ]; then
-  # keep the live object; replace what the root reads and how it syncs
-  jq --argjson want "$ROOT_JSON" '.spec = $want.spec | del(.status)
-     | .metadata.annotations = ((.metadata.annotations // {}) | del(."kubectl.kubernetes.io/last-applied-configuration"))' <<<"$CURRENT" \
-    | kubectl replace -f - >/dev/null
+  # a merge patch, so Argo CD updating the object meanwhile cannot make it fail: sets what the root
+  # reads and how it syncs, removes a single-repository source and an old kubectl apply record
+  PATCH="$(jq -c '{metadata: {annotations: {"kubectl.kubernetes.io/last-applied-configuration": null}},
+       spec: (.spec + {source: null})}' <<<"$ROOT_JSON")"
+  kubectl -n argocd patch application "$ROOT_APP" --type=merge -p "$PATCH" >/dev/null
 else
   kubectl create -f - >/dev/null <<<"$ROOT_JSON"
 fi
