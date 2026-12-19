@@ -30,3 +30,27 @@ spec:
     - backendRefs:
         - name: hello
           port: 80
+---
+# The research workspace's front-channel sign-out address (Phase 7.3 step 4): only this one exact
+# path of chat.<domain> comes here; everything else at chat.<domain> stays with the workspace's
+# own route. An exact path wins over the workspace's broader matches. No DNS annotation.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: workspace-signout
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - name: polyclave
+      namespace: polyclave-gateway
+      sectionName: https
+  hostnames:
+    - {{ printf "chat.%s" .Values.domain | quote }}
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /polyclave-signout
+      backendRefs:
+        - name: hello
+          port: 80

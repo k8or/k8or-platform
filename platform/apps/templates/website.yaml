@@ -1,0 +1,41 @@
+{{- /* The public website at <domain> (Phase 7.3, ADR 0025). Its pages are not in this repository:
+they live in the private repository named below, which Argo CD reads with a read-only deploy key
+(the repository secret written by scripts/do/67-website-repo-key.sh). Argo CD deploys every change
+to that repository's main branch on its own, within about three minutes. */}}
+{{- $v := .Values -}}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: website
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "5"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ $v.website.namespace }}
+  source:
+    repoURL: {{ $v.website.repoURL }}
+    targetRevision: {{ $v.website.revision }}
+    path: chart
+    helm:
+      valuesObject:
+        domain: {{ $v.domain }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # server-side apply: the site's pages in a ConfigMap are far past the 256 KB a
+      # last-applied copy in an annotation may hold
+      - ServerSideApply=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 5m

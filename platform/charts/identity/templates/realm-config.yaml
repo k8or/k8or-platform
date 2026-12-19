@@ -146,7 +146,12 @@ data:
           - {{ printf "https://deploy.%s/auth/callback" .Values.domain }}
         webOrigins:
           - {{ printf "https://deploy.%s" .Values.domain }}
+        # Signing out anywhere signs out here at once (Phase 7.3 step 4): Keycloak's sign-out page
+        # opens this address in a hidden frame, which clears this app's own session.
+        frontchannelLogout: true
         attributes:
+          frontchannel.logout.url: {{ printf "https://deploy.%s/auth/logout" .Values.domain }}
+          frontchannel.logout.session.required: "false"
           post.logout.redirect.uris: {{ printf "https://app.%s/signed-out" .Values.domain }}
         protocolMappers:
           - name: groups
@@ -215,7 +220,12 @@ data:
           - {{ printf "https://kube.%s/oauth2/callback" .Values.domain }}
         webOrigins:
           - {{ printf "https://kube.%s" .Values.domain }}
+        # Signing out anywhere signs out here at once (Phase 7.3 step 4): Keycloak's sign-out page
+        # opens this address in a hidden frame, which clears this app's own session.
+        frontchannelLogout: true
         attributes:
+          frontchannel.logout.url: {{ printf "https://kube.%s/logout" .Values.domain }}
+          frontchannel.logout.session.required: "false"
           post.logout.redirect.uris: {{ printf "https://app.%s/signed-out" .Values.domain }}
         protocolMappers:
           - name: cluster audience
@@ -257,7 +267,12 @@ data:
           - {{ printf "https://chat.%s/oauth/openid/callback" .Values.domain }}
         webOrigins:
           - {{ printf "https://chat.%s" .Values.domain }}
+        # Signing out anywhere signs out here at once (Phase 7.3 step 4): Keycloak's sign-out page
+        # opens this address in a hidden frame, which clears this app's own session.
+        frontchannelLogout: true
         attributes:
+          frontchannel.logout.url: {{ printf "https://chat.%s/polyclave-signout" .Values.domain }}
+          frontchannel.logout.session.required: "false"
           pkce.code.challenge.method: S256
           post.logout.redirect.uris: {{ printf "https://chat.%s/*##https://app.%s/signed-out" .Values.domain .Values.domain }}
 
@@ -279,7 +294,12 @@ data:
           - {{ printf "https://council.%s/callback" .Values.domain }}
         webOrigins:
           - {{ printf "https://council.%s" .Values.domain }}
+        # Signing out anywhere signs out here at once (Phase 7.3 step 4): Keycloak's sign-out page
+        # opens this address in a hidden frame, which clears this app's own session.
+        frontchannelLogout: true
         attributes:
+          frontchannel.logout.url: {{ printf "https://council.%s/logout" .Values.domain }}
+          frontchannel.logout.session.required: "false"
           pkce.code.challenge.method: S256
           post.logout.redirect.uris: {{ printf "https://council.%s/signed-out##https://app.%s/signed-out" .Values.domain .Values.domain }}
 

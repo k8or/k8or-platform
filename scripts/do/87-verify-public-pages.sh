@@ -7,7 +7,11 @@
 # - chat.<domain>: no workspace login page, straight to sign-in; signing out lands on app.<domain>
 # - deploy.<domain>: the deployment console's new address, its login page skipped, the old
 #   address redirecting, signing out landing on app.<domain>
-# - kube.<domain>: sign-in at the Gateway before any console page, the console's Polyclave look
+# - kube.<domain>: sign-in at the Gateway before any console page, the console's Polyclave look,
+#   its Log out signing out at the Gateway (Phase 7.3 step 2), and an ended sign-in leading back
+#   to sign-in instead of "Unreachable" (Phase 7.3 step 3)
+# - signing out of any app signs out of all of them at once: Keycloak front-channel sign-out to the
+#   deployment console, the cluster console, the workspace and the council (Phase 7.3 step 4)
 # - council.<domain>: signing out lands on app.<domain>
 # Ends with the checks only a person can do: signing in and out.
 set -euo pipefail
@@ -93,6 +97,44 @@ else
   fail "could not read the realm as the bootstrap admin (see docs/admin/README.md, Break-glass)"
 fi
 
+say "Signing out everywhere at once (Phase 7.3 step 4)"
+clients_json="$(kubectl -n keycloak exec -i keycloak-0 -- env \
+  KC_U="$(kubectl -n keycloak get secret keycloak-bootstrap-admin -o jsonpath='{.data.username}' | base64 -d)" \
+  KC_P="$(kubectl -n keycloak get secret keycloak-bootstrap-admin -o jsonpath='{.data.password}' | base64 -d)" \
+  bash -c 'c=/tmp/kcadm-verify2.config; trap "rm -f $c" EXIT
+    /opt/keycloak/bin/kcadm.sh config credentials --config $c --server http://localhost:8080 --realm master --user "$KC_U" --password "$KC_P" >/dev/null &&
+    /opt/keycloak/bin/kcadm.sh get clients -r polyclave --config $c' 2>/dev/null || true)"
+if [ -n "$clients_json" ]; then
+  D="$D" python3 -c '
+import json, os, sys
+d = os.environ["D"]
+want = {"argocd": f"https://deploy.{d}/auth/logout", "cluster-console": f"https://kube.{d}/logout",
+        "librechat": f"https://chat.{d}/polyclave-signout", "council-web": f"https://council.{d}/logout"}
+got = {c["clientId"]: c for c in json.loads(sys.stdin.read())}
+bad = 0
+for cid, url in want.items():
+    c = got.get(cid, {})
+    good = c.get("frontchannelLogout") is True and c.get("attributes", {}).get("frontchannel.logout.url") == url
+    print(("    ok    " if good else "    FAIL  ") + f"signing out anywhere signs out of {cid} ({url})")
+    bad += not good
+sys.exit(bad)' <<<"$clients_json" || FAILED=$((FAILED + 1))
+else
+  fail "could not read the realm's clients as the bootstrap admin"
+fi
+hdr="$(curl -s -D - -o /dev/null --max-time 15 "https://chat.$D/polyclave-signout" | tr -d '\r')"
+grep -q '^HTTP/[0-9.]* 200' <<<"$hdr" && grep -qi '^set-cookie: refreshToken=; Path=/; Max-Age=0' <<<"$hdr" \
+  && ok "chat.$D/polyclave-signout clears the workspace's session" || fail "chat.$D/polyclave-signout does not clear the workspace's session"
+# each app's sign-out address answers; the deployment console answers 400 when there is no
+# session to end (an anonymous check has none), and redirects when there is one
+for u in "https://deploy.$D/auth/logout" "https://kube.$D/logout" "https://council.$D/logout"; do
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$u")"
+  case "$u:$code" in
+    *:30[0-8]) ok "$u answers ($code)" ;;
+    https://deploy.*:400) ok "$u answers (400: no session to end, as expected without signing in)" ;;
+    *) fail "$u answered $code" ;;
+  esac
+done
+
 say "chat.$D"
 auto="$(curl -fsS --max-time 15 "https://chat.$D/api/config" | jq -r '.openidAutoRedirect // empty' || true)"
 [ "$auto" = "true" ] && ok "the workspace sends people straight to sign-in" || fail "workspace openidAutoRedirect is ${auto:-unset}"
@@ -133,6 +175,16 @@ kubectl -n headlamp get deploy headlamp -o json | jq -r '.spec.template.spec.con
   && ok "the console never shows its own sign-in chooser" || fail "the console has no -oidc-auto-login (platform/values/headlamp.yaml)"
 kubectl -n headlamp exec deploy/headlamp -- test -f /headlamp/plugins/polyclave/main.js 2>/dev/null \
   && ok "the console has the Polyclave look (plugin mounted)" || fail "plugin not mounted at /headlamp/plugins/polyclave"
+# Phase 7.3 step 2: the console's "Log out" signs out at the Gateway (/logout), not only in the console
+kubectl -n headlamp exec deploy/headlamp -- grep -q '__pcSignOut' /headlamp/plugins/polyclave/main.js 2>/dev/null \
+  && ok "the console's Log out goes to the Gateway's sign-out" || fail "the console's plugin has no sign-out redirect (cluster-console chart 0.1.2)"
+# Phase 7.3 step 3: an ended sign-in sends the person to sign in again instead of "Unreachable"
+kubectl -n headlamp exec deploy/headlamp -- grep -q '__pcSessionCheck' /headlamp/plugins/polyclave/main.js 2>/dev/null \
+  && ok "an ended sign-in leads back to sign-in, not to 'Unreachable'" || fail "the console's plugin has no session check (cluster-console chart 0.1.3)"
+case "$(loc "https://kube.$D/logout")" in
+  "$AUTH/realms/polyclave/protocol/openid-connect/logout"*|"$APP/signed-out"*) ok "kube.$D/logout ends the session: $(loc "https://kube.$D/logout" | cut -d'?' -f1)" ;;
+  *) fail "https://kube.$D/logout goes to: $(loc "https://kube.$D/logout")" ;;
+esac
 
 say "council.$D"
 kubectl -n council-web get deploy council-web -o json | jq -r '.spec.template.spec.containers[0].env[] | select(.name=="POST_LOGOUT_URL") | .value' \

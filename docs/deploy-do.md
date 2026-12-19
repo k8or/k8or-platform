@@ -432,6 +432,36 @@ bash scripts/do/93-verify-look.sh             # CHANGES: a test identity's look,
 bash scripts/do/86-verify-council-web.sh      # READ-ONLY: the front end still passes
 ```
 
+## 24. Phase 7.3: the public website on the platform
+
+The website at `polyclave.com` moves from the shared server onto the cluster: its own namespace (`website`) and pods, its pages in the private repository `polyclave/polyclave-website`, deployed by Argo CD on every change to that repository's main branch ([ADR 0025](../adr/0025-public-website-on-the-platform.md)). The Gateway gets listeners and a certificate for the bare domain. Any address that is not a page gets the site's own "not found" page. Gateway chart 0.4.0. No new database. One new secret: the read-only key for the website repository. The runner `phase-7-3-step1` in `polyclave-ops` does all of this in order.
+
+```bash
+# the private repository holds the pages; push them first
+bash scripts/do/67-website-repo-key.sh        # CHANGES: the read-only key (made once), on GitHub, encrypted in platform/secrets/do/
+git add -A && git commit -m "Phase 7.3: the public website on the platform" && git push
+bash scripts/do/42-deploy-platform.sh         # CHANGES the cluster: the website, the Gateway's bare-domain listeners
+bash scripts/do/94-verify-website.sh          # READ-ONLY: the site through the Gateway, before DNS moves
+bash scripts/do/68-website-dns.sh             # CHANGES DNS: <domain> to the Gateway, www to the wildcard (saves the old records)
+bash scripts/do/94-verify-website.sh --dns    # READ-ONLY: the same, with public DNS pointing here
+```
+
+To publish a page change later: commit and push to the website repository's main branch. Argo CD deploys it within about three minutes, and the pods roll over with no gap.
+
+On a rebuild of the platform, run `67-website-repo-key.sh` before `42-deploy-platform.sh` (it keeps the key it finds in `~/.polyclave/`).
+
+**Step 2: signing out of the cluster console.** The console's own "Log out" only forgot the console's copy of the sign-in; the Gateway still held the session and handed it straight back, so the page flickered and the person stayed signed in. The console's Polyclave plugin now sends every "Log out" to `https://kube.<domain>/logout`, where the Gateway ends the session and lands on `app.<domain>/signed-out` (cluster-console chart 0.1.2). The plugin is read when the console starts, so the deploy is followed by a restart of the console.
+
+```bash
+bash scripts/do/42-deploy-platform.sh                      # CHANGES: the new plugin
+kubectl -n headlamp rollout restart deploy/headlamp        # CHANGES: the console reads it
+bash scripts/do/87-verify-public-pages.sh                  # READ-ONLY: includes the sign-out checks
+```
+
+**Step 3: an ended sign-in in the cluster console.** After 30 minutes without activity, or after signing out of another Polyclave app, the Gateway answered the console's background requests with "go sign in"; a browser does not follow that inside a background request, so the console said "Unreachable" or "Failed to get authentication information". The plugin now asks the Gateway, when a request fails, whether the session has ended, and if so reloads the page once so the Gateway can send the person to sign in (at most once every 30 seconds; a real outage still shows). cluster-console chart 0.1.3; deployed and checked the same way as step 2.
+
+**Step 4: signing out of one app signs out of all of them.** Signing out ended the Keycloak session, but each app kept its own short-lived session until it expired (up to 5 minutes for the cluster console). Keycloak now uses front-channel sign-out: its sign-out page opens each app's own sign-out address in a hidden frame, so every app in that browser is signed out at once. The addresses: `deploy.<domain>/auth/logout`, `kube.<domain>/logout`, `council.<domain>/logout`, and for the workspace, which has no such address of its own, `chat.<domain>/polyclave-signout`, served by the hello chart and clearing the workspace's session cookies. identity chart 0.6.1 (the realm is applied after every sync), hello chart 0.5.5. Sessions in other browsers or devices still end within 5 minutes, when their pass can no longer be renewed. Checked by `87-verify-public-pages.sh`.
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:
