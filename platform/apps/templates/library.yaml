@@ -1,4 +1,0 @@
-{{- /* The library service (platform/charts/library): folders, their rules and where records sit,
-in its own database (ADR 0022). Before the council service (wave 5) and the front end (wave 6),
-which call it at library.library.svc:8000. */}}
-{{- include "polyclave.localApp" (dict "root" . "name" "library" "namespace" "library" "wave" "4") }}

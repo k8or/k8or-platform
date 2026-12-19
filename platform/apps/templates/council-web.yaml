@@ -1,3 +1,0 @@
-{{- /* The council front end at council.<domain> (platform/charts/council-web), after the council
-service (wave 5) it talks to. */}}
-{{- include "polyclave.localApp" (dict "root" . "name" "council-web" "namespace" "council-web" "wave" "6") }}

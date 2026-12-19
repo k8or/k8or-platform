@@ -1,3 +1,0 @@
-{{- /* The council service (platform/charts/council), after the model gateway (wave 4) it calls.
-Internal only: the workspace reaches it at council.council.svc:8000. */}}
-{{- include "polyclave.localApp" (dict "root" . "name" "council" "namespace" "council" "wave" "5") }}

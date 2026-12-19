@@ -1,0 +1,13 @@
+k8or-platform
+Copyright 2026 Raj Mars Marni and k8or contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product configures and deploys third-party software that is downloaded
+at install time and is not redistributed in this repository, each under its
+own license, among them: Argo CD, cert-manager, Envoy Gateway, external-dns,
+Keycloak and its operator, keycloak-config-cli, sops-secrets-operator,
+Headlamp, LiteLLM, nginx, OpenTofu and Ansible.
+
+k8or-platform is not affiliated with or endorsed by any of these projects.
+Their names are used here only to identify that software.
