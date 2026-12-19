@@ -4,24 +4,36 @@
 # Change a version on a branch, run the mirror, deploy from the branch, merge when it works.
 
 git:
-  repoURL: https://github.com/polyclave/polyclave.git
+  repoURL: https://github.com/k8or/k8or-platform.git   # this repository: the platform's charts and values
   revision: main            # set by scripts/do/42-deploy-platform.sh to the branch being deployed
 
+# A deployment's own settings come from its values file (for Polyclave: deploy/do/platform-values.yaml
+# in polyclave/polyclave), passed to this chart by the root Application. The defaults below are neutral.
 cloud: do                   # selects platform/values/<cloud>/ and the cloud parts of the charts
-domain: polyclave.com       # set from PC_DOMAIN; services are <name>.<domain>
+domain: example.com         # the deployment's domain; services are <name>.<domain>
 
 # Argo CD's built-in admin login. Stays on until you have signed in through Keycloak once;
 # then set it to false so Keycloak is the only way in (Phase 3 guide). Off since Phase 3.
 argocdLocalAdmin: false
 
-# The public website at <domain> (Phase 7.3, ADR 0025): pages in a private repository,
-# read by Argo CD over SSH with a read-only deploy key; main is what is live.
-website:
-  repoURL: git@github.com:polyclave/polyclave-website.git
+# The deployment's encrypted secrets (SopsSecrets): a repository and folder of the deployment's,
+# not of the platform. Synced before the components that read them.
+secrets:
+  repoURL: ""               # required: the deployment's repository
   revision: main
-  namespace: website        # the only namespace the Gateway lets use <domain> itself
+  path: ""                  # required: the folder of encrypted secrets
 
-chartRegistry: ghcr.io/polyclave/charts   # our mirror; Argo CD pulls charts only from here
+# The deployment's applications. Each becomes an Argo CD Application (usually an app of apps)
+# reading the application's own repository, after the platform (default wave 5).
+#   - name: myapp
+#     repoURL: https://github.com/me/myapp.git
+#     revision: main
+#     path: deploy/apps
+#     wave: "5"
+#     valuesObject: {}      # passed to that chart as Helm values
+applications: []
+
+chartRegistry: ghcr.io/k8or/charts   # the deployment's mirror; Argo CD pulls charts only from here
 
 charts:
   argocd:

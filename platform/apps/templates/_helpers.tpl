@@ -117,10 +117,13 @@ spec:
 
 {{/*
 polyclave.pathApp renders an Argo CD Application for plain manifests or a kustomization
-in this repo (no Helm values), for example vendored upstream manifests or encrypted secrets.
+(no Helm values), for example vendored upstream manifests in this repository, or a deployment's
+encrypted secrets in the deployment's repository (.repoURL and .revision; default: this one).
 */}}
 {{- define "polyclave.pathApp" -}}
 {{- $v := .root.Values -}}
+{{- $repo := .repoURL | default $v.git.repoURL -}}
+{{- $rev := .revision | default $v.git.revision -}}
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -136,8 +139,8 @@ spec:
     server: https://kubernetes.default.svc
     namespace: {{ .namespace }}
   source:
-    repoURL: {{ $v.git.repoURL }}
-    targetRevision: {{ $v.git.revision }}
+    repoURL: {{ $repo }}
+    targetRevision: {{ $rev }}
     path: {{ .path }}
   syncPolicy:
     automated:
