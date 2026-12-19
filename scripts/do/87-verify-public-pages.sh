@@ -7,7 +7,9 @@
 # - chat.<domain>: no workspace login page, straight to sign-in; signing out lands on app.<domain>
 # - deploy.<domain>: the deployment console's new address, its login page skipped, the old
 #   address redirecting, signing out landing on app.<domain>
-# - kube.<domain>: sign-in at the Gateway before any console page, the console's Polyclave look
+# - kube.<domain>: sign-in at the Gateway before any console page, the console's Polyclave look,
+#   its Log out signing out at the Gateway (Phase 7.3 step 2), and an ended sign-in leading back
+#   to sign-in instead of "Unreachable" (Phase 7.3 step 3)
 # - council.<domain>: signing out lands on app.<domain>
 # Ends with the checks only a person can do: signing in and out.
 set -euo pipefail
@@ -133,6 +135,16 @@ kubectl -n headlamp get deploy headlamp -o json | jq -r '.spec.template.spec.con
   && ok "the console never shows its own sign-in chooser" || fail "the console has no -oidc-auto-login (platform/values/headlamp.yaml)"
 kubectl -n headlamp exec deploy/headlamp -- test -f /headlamp/plugins/polyclave/main.js 2>/dev/null \
   && ok "the console has the Polyclave look (plugin mounted)" || fail "plugin not mounted at /headlamp/plugins/polyclave"
+# Phase 7.3 step 2: the console's "Log out" signs out at the Gateway (/logout), not only in the console
+kubectl -n headlamp exec deploy/headlamp -- grep -q '__pcSignOut' /headlamp/plugins/polyclave/main.js 2>/dev/null \
+  && ok "the console's Log out goes to the Gateway's sign-out" || fail "the console's plugin has no sign-out redirect (cluster-console chart 0.1.2)"
+# Phase 7.3 step 3: an ended sign-in sends the person to sign in again instead of "Unreachable"
+kubectl -n headlamp exec deploy/headlamp -- grep -q '__pcSessionCheck' /headlamp/plugins/polyclave/main.js 2>/dev/null \
+  && ok "an ended sign-in leads back to sign-in, not to 'Unreachable'" || fail "the console's plugin has no session check (cluster-console chart 0.1.3)"
+case "$(loc "https://kube.$D/logout")" in
+  "$AUTH/realms/polyclave/protocol/openid-connect/logout"*|"$APP/signed-out"*) ok "kube.$D/logout ends the session: $(loc "https://kube.$D/logout" | cut -d'?' -f1)" ;;
+  *) fail "https://kube.$D/logout goes to: $(loc "https://kube.$D/logout")" ;;
+esac
 
 say "council.$D"
 kubectl -n council-web get deploy council-web -o json | jq -r '.spec.template.spec.containers[0].env[] | select(.name=="POST_LOGOUT_URL") | .value' \

@@ -450,6 +450,16 @@ To publish a page change later: commit and push to the website repository's main
 
 On a rebuild of the platform, run `67-website-repo-key.sh` before `42-deploy-platform.sh` (it keeps the key it finds in `~/.polyclave/`).
 
+**Step 2: signing out of the cluster console.** The console's own "Log out" only forgot the console's copy of the sign-in; the Gateway still held the session and handed it straight back, so the page flickered and the person stayed signed in. The console's Polyclave plugin now sends every "Log out" to `https://kube.<domain>/logout`, where the Gateway ends the session and lands on `app.<domain>/signed-out` (cluster-console chart 0.1.2). The plugin is read when the console starts, so the deploy is followed by a restart of the console.
+
+```bash
+bash scripts/do/42-deploy-platform.sh                      # CHANGES: the new plugin
+kubectl -n headlamp rollout restart deploy/headlamp        # CHANGES: the console reads it
+bash scripts/do/87-verify-public-pages.sh                  # READ-ONLY: includes the sign-out checks
+```
+
+**Step 3: an ended sign-in in the cluster console.** After 30 minutes without activity, or after signing out of another Polyclave app, the Gateway answered the console's background requests with "go sign in"; a browser does not follow that inside a background request, so the console said "Unreachable" or "Failed to get authentication information". The plugin now asks the Gateway, when a request fails, whether the session has ended, and if so reloads the page once so the Gateway can send the person to sign in (at most once every 30 seconds; a real outage still shows). cluster-console chart 0.1.3; deployed and checked the same way as step 2.
+
 ## Stop the charges
 
 Phase 2 adds a load balancer that Kubernetes created, which OpenTofu does not know about. Remove the platform first, so the load balancer goes with it:
