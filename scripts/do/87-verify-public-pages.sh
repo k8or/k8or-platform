@@ -10,6 +10,8 @@
 # - kube.<domain>: sign-in at the Gateway before any console page, the console's Polyclave look,
 #   its Log out signing out at the Gateway (Phase 7.3 step 2), and an ended sign-in leading back
 #   to sign-in instead of "Unreachable" (Phase 7.3 step 3)
+# - signing out of any app signs out of all of them at once: Keycloak front-channel sign-out to the
+#   deployment console, the cluster console, the workspace and the council (Phase 7.3 step 4)
 # - council.<domain>: signing out lands on app.<domain>
 # Ends with the checks only a person can do: signing in and out.
 set -euo pipefail
@@ -94,6 +96,38 @@ sys.exit(bad)' || FAILED=$((FAILED + 1))
 else
   fail "could not read the realm as the bootstrap admin (see docs/admin/README.md, Break-glass)"
 fi
+
+say "Signing out everywhere at once (Phase 7.3 step 4)"
+clients_json="$(kubectl -n keycloak exec -i keycloak-0 -- env \
+  KC_U="$(kubectl -n keycloak get secret keycloak-bootstrap-admin -o jsonpath='{.data.username}' | base64 -d)" \
+  KC_P="$(kubectl -n keycloak get secret keycloak-bootstrap-admin -o jsonpath='{.data.password}' | base64 -d)" \
+  bash -c 'c=/tmp/kcadm-verify2.config; trap "rm -f $c" EXIT
+    /opt/keycloak/bin/kcadm.sh config credentials --config $c --server http://localhost:8080 --realm master --user "$KC_U" --password "$KC_P" >/dev/null &&
+    /opt/keycloak/bin/kcadm.sh get clients -r polyclave --fields clientId,frontchannelLogout,attributes --config $c' 2>/dev/null || true)"
+if [ -n "$clients_json" ]; then
+  D="$D" python3 -c '
+import json, os, sys
+d = os.environ["D"]
+want = {"argocd": f"https://deploy.{d}/auth/logout", "cluster-console": f"https://kube.{d}/logout",
+        "librechat": f"https://chat.{d}/polyclave-signout", "council-web": f"https://council.{d}/logout"}
+got = {c["clientId"]: c for c in json.loads(sys.stdin.read())}
+bad = 0
+for cid, url in want.items():
+    c = got.get(cid, {})
+    good = c.get("frontchannelLogout") is True and c.get("attributes", {}).get("frontchannel.logout.url") == url
+    print(("    ok    " if good else "    FAIL  ") + f"signing out anywhere signs out of {cid} ({url})")
+    bad += not good
+sys.exit(bad)' <<<"$clients_json" || FAILED=$((FAILED + 1))
+else
+  fail "could not read the realm's clients as the bootstrap admin"
+fi
+hdr="$(curl -s -D - -o /dev/null --max-time 15 "https://chat.$D/polyclave-signout" | tr -d '\r')"
+grep -q '^HTTP/[0-9.]* 200' <<<"$hdr" && grep -qi '^set-cookie: refreshToken=; Path=/; Max-Age=0' <<<"$hdr" \
+  && ok "chat.$D/polyclave-signout clears the workspace's session" || fail "chat.$D/polyclave-signout does not clear the workspace's session"
+for u in "https://deploy.$D/auth/logout" "https://kube.$D/logout" "https://council.$D/logout"; do
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$u")"
+  case "$code" in 30[0-8]) ok "$u answers ($code)" ;; *) fail "$u answered $code" ;; esac
+done
 
 say "chat.$D"
 auto="$(curl -fsS --max-time 15 "https://chat.$D/api/config" | jq -r '.openidAutoRedirect // empty' || true)"

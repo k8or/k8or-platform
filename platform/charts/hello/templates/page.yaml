@@ -204,6 +204,21 @@ data:
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         try_files /signed-out.html =404;
       }
+      # The research workspace's front-channel sign-out (Phase 7.3 step 4). When someone signs out
+      # anywhere, Keycloak's sign-out page opens chat.{{ $d }}/polyclave-signout in a hidden frame
+      # (route workspace-signout); this clears the workspace's session cookies, so the workspace is
+      # signed out at once. The workspace has no sign-out address that works this way on its own.
+      location = /polyclave-signout {
+        if ($host != "chat.{{ $d }}") {
+          return 404;
+        }
+        add_header Set-Cookie "refreshToken=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict" always;
+        add_header Set-Cookie "token_provider=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict" always;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options nosniff always;
+        default_type text/plain;
+        return 200 "signed out\n";
+      }
       location /theme/ {
         add_header Access-Control-Allow-Origin "*" always;
         add_header X-Content-Type-Options nosniff always;
