@@ -103,7 +103,7 @@ clients_json="$(kubectl -n keycloak exec -i keycloak-0 -- env \
   KC_P="$(kubectl -n keycloak get secret keycloak-bootstrap-admin -o jsonpath='{.data.password}' | base64 -d)" \
   bash -c 'c=/tmp/kcadm-verify2.config; trap "rm -f $c" EXIT
     /opt/keycloak/bin/kcadm.sh config credentials --config $c --server http://localhost:8080 --realm master --user "$KC_U" --password "$KC_P" >/dev/null &&
-    /opt/keycloak/bin/kcadm.sh get clients -r polyclave --fields clientId,frontchannelLogout,attributes --config $c' 2>/dev/null || true)"
+    /opt/keycloak/bin/kcadm.sh get clients -r polyclave --config $c' 2>/dev/null || true)"
 if [ -n "$clients_json" ]; then
   D="$D" python3 -c '
 import json, os, sys
@@ -124,9 +124,15 @@ fi
 hdr="$(curl -s -D - -o /dev/null --max-time 15 "https://chat.$D/polyclave-signout" | tr -d '\r')"
 grep -q '^HTTP/[0-9.]* 200' <<<"$hdr" && grep -qi '^set-cookie: refreshToken=; Path=/; Max-Age=0' <<<"$hdr" \
   && ok "chat.$D/polyclave-signout clears the workspace's session" || fail "chat.$D/polyclave-signout does not clear the workspace's session"
+# each app's sign-out address answers; the deployment console answers 400 when there is no
+# session to end (an anonymous check has none), and redirects when there is one
 for u in "https://deploy.$D/auth/logout" "https://kube.$D/logout" "https://council.$D/logout"; do
   code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$u")"
-  case "$code" in 30[0-8]) ok "$u answers ($code)" ;; *) fail "$u answered $code" ;; esac
+  case "$u:$code" in
+    *:30[0-8]) ok "$u answers ($code)" ;;
+    https://deploy.*:400) ok "$u answers (400: no session to end, as expected without signing in)" ;;
+    *) fail "$u answered $code" ;;
+  esac
 done
 
 say "chat.$D"
