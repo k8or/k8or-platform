@@ -53,7 +53,10 @@ K8OR_DEPLOY="$DEPLOY_VALUES" PC_CLOUD="do" bash "$REPO_DIR/scripts/mirror/check-
   || die "image check failed. Run bash scripts/mirror/check-images.sh to see why (mirror first?)."
 ok "every image comes from the mirror"
 
-# The root Application, built from the platform's values and the deployment's settings.
+# The root Application, built from the platform's values and the deployment's settings. Its own
+# values override only which branch each source is deployed from, and only where that differs from
+# the settings file: everything else (paths, secrets, applications, sites) is read from the file,
+# so a change to the settings takes effect on push, with nothing kept here that could go stale.
 ROOT_JSON="$(python3 - "$REPO_DIR/platform/apps/values.yaml" "$DEPLOY_VALUES" "${DEPLOY_VALUES#"$DEPLOY_DIR"/}" \
   "$PLATFORM_REV" "$DEPLOY_REV" "$ROOT_APP" <<'PY'
 import json, sys, yaml
@@ -61,16 +64,21 @@ platform_values, deploy_file, deploy_rel, prev, drev, name = sys.argv[1:]
 pv = yaml.safe_load(open(platform_values))
 dep = yaml.safe_load(open(deploy_file))
 mine = dep["deployment"]["repoURL"]
-over = {"git": {"revision": prev}, "secrets": dict(dep["secrets"]), "applications": []}
-if over["secrets"].get("repoURL") == mine:
-    over["secrets"]["revision"] = drev
+over = {"git": {"revision": prev}}
+sec = dep.get("secrets") or {}
+if sec.get("repoURL") == mine and sec.get("revision", "main") != drev:
+    over["secrets"] = {"revision": drev}
+apps, changed = [], False
 for a in dep.get("applications") or []:
     a = json.loads(json.dumps(a))
-    if a.get("repoURL") == mine:
+    if a.get("repoURL") == mine and a.get("revision", "main") != drev:
         a["revision"] = drev
         if isinstance(a.get("valuesObject", {}).get("git"), dict):
             a["valuesObject"]["git"]["revision"] = drev
-    over["applications"].append(a)
+        changed = True
+    apps.append(a)
+if changed:   # a list is replaced whole, so only then the full list, with the branch set
+    over["applications"] = apps
 print(json.dumps({
     "apiVersion": "argoproj.io/v1alpha1", "kind": "Application",
     "metadata": {"name": name, "namespace": "argocd"},
@@ -109,6 +117,8 @@ confirm "Deploy?" || { echo "Aborted, nothing changed."; exit 0; }
 if [ -n "$CURRENT" ]; then
   # a merge patch, so Argo CD updating the object meanwhile cannot make it fail: sets what the root
   # reads and how it syncs, removes a single-repository source and an old kubectl apply record
+  # a merge patch keeps keys it does not mention, so the root's sources are replaced whole (a list),
+  # which also drops any older copy of the settings from its values
   PATCH="$(jq -c '{metadata: {annotations: {"kubectl.kubernetes.io/last-applied-configuration": null}},
        spec: (.spec + {source: null})}' <<<"$ROOT_JSON")"
   kubectl -n argocd patch application "$ROOT_APP" --type=merge -p "$PATCH" >/dev/null
