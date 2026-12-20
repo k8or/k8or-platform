@@ -22,6 +22,7 @@ need_cmd() { command -v "$1" >/dev/null 2>&1 || die "$1 not found. Run: sudo bas
 #   charts       a values file with its own chart pins (charts:, like platform/apps/values.yaml)
 #   values       its values folder for those charts (<name>.yaml, and do/<name>.yaml)
 #   localCharts  its own charts in its repository, rendered to find their images
+#   apps         where its own images are built (<app>/VERSION), if not in its repository's apps/
 # Without K8OR_DEPLOY, only the platform's.
 DEPLOY_VALUES="${K8OR_DEPLOY:-$(sed -n 's/^K8OR_DEPLOY=//p' "${PC_HOME:-$HOME/.polyclave}/do.env" 2>/dev/null | tail -1 | tr -d '"')}"
 DEPLOY_VALUES="${DEPLOY_VALUES/#\~/$HOME}"
@@ -50,6 +51,8 @@ CHART_REPO="ghcr.io/$MIRROR_ORG/charts"
 IMAGE_PREFIX="ghcr.io/$MIRROR_ORG/mirror"
 DEPLOY_CHARTS="$(deploy_mirror charts)"
 DEPLOY_IMAGES="$(deploy_mirror images)"
+# shellcheck disable=SC2034  # used by check-images.sh
+DEPLOY_APPS="$(deploy_mirror apps)"
 
 # charts -> lines of "key chart version upstream": the platform's (platform/apps/values.yaml),
 # then the deployment's, their keys starting with "deploy:"

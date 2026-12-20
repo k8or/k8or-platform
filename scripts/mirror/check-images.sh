@@ -65,7 +65,9 @@ while read -r img; do
   # (apps/ in this repository or in the deployment's)
   own="${img#ghcr.io/$MIRROR_ORG/}"; own_app="${own%%:*}"; own_tag="${own#*:}"
   ver=""
-  for d in "$REPO_DIR" ${DEPLOY_DIR:+"$DEPLOY_DIR"}; do [ -f "$d/apps/$own_app/VERSION" ] && { ver="$d/apps/$own_app/VERSION"; break; }; done
+  for d in "$REPO_DIR/apps" ${DEPLOY_DIR:+"$DEPLOY_DIR/apps"} ${DEPLOY_APPS:+"$DEPLOY_DIR/$DEPLOY_APPS"}; do
+    [ -f "$d/$own_app/VERSION" ] && { ver="$d/$own_app/VERSION"; break; }
+  done
   if [[ "$img" == "ghcr.io/$MIRROR_ORG/"* && "$own_app" != mirror/* && -n "$ver" ]]; then
     if [ "$own_tag" != "$(cat "$ver")" ]; then
       fail "$img does not match apps/$own_app/VERSION ($(cat "$ver"))"
