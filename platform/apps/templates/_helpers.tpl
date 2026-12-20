@@ -100,6 +100,9 @@ spec:
       valuesObject:
         cloud: {{ $v.cloud }}
         domain: {{ $v.domain }}
+        {{- with .values }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
   syncPolicy:
     automated:
       prune: true

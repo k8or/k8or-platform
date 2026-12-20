@@ -9,6 +9,11 @@ issuer: letsencrypt-prod
 # The only namespace whose routes may use <domain> itself: the public website (Phase 7.3)
 websiteNamespace: website
 
+# Sites at a domain of their own (set by the app of apps from gateway.sites): listeners and
+# certificates for <domain> and www.<domain> each; only the site's namespace may attach routes.
+# Each: {name, domain, namespace}
+sites: []
+
 # Per-cloud load balancer settings
 do:
   loadBalancerName: polyclave-do-gateway

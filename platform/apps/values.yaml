@@ -33,6 +33,12 @@ secrets:
 #     valuesObject: {}      # passed to that chart as Helm values
 applications: []
 
+# Sites the deployment serves at a domain of their own, besides <domain>: for each, the Gateway
+# gets listeners and certificates for <domain> and www.<domain>, and only the site's namespace may
+# attach routes there. Each: {name, domain, namespace}. Its DNS records are kept by the deployment.
+gateway:
+  sites: []
+
 chartRegistry: ghcr.io/k8or/charts   # the deployment's mirror; Argo CD pulls charts only from here
 
 charts:

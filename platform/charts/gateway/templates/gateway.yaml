@@ -52,3 +52,30 @@ spec:
           selector:
             matchLabels:
               kubernetes.io/metadata.name: {{ .Values.websiteNamespace }}
+    {{- /* sites at a domain of their own: <domain> and www.<domain>, each with its certificate */}}
+    {{- range .Values.sites }}
+    {{- $site := . }}
+    {{- range $host := list (dict "suffix" "" "name" $site.domain) (dict "suffix" "-www" "name" (printf "www.%s" $site.domain)) }}
+    - name: http-{{ $site.name }}{{ $host.suffix }}
+      protocol: HTTP
+      port: 80
+      hostname: {{ $host.name | quote }}
+      allowedRoutes:
+        namespaces:
+          from: Same      # only the redirect
+    - name: https-{{ $site.name }}{{ $host.suffix }}
+      protocol: HTTPS
+      port: 443
+      hostname: {{ $host.name | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: {{ $site.name }}{{ $host.suffix }}-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $site.namespace }}
+    {{- end }}
+    {{- end }}
