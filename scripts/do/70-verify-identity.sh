@@ -48,7 +48,7 @@ say "Secrets"
 for s in external-dns/do-dns-token cert-manager/do-dns-token keycloak/keycloak-db keycloak/keycloak-bootstrap-admin keycloak/keycloak-realm argocd/argocd-oidc; do
   kubectl -n "${s%%/*}" get secret "${s#*/}" >/dev/null 2>&1 && ok "secret $s decrypted in the cluster" || fail "secret $s missing"
 done
-for f in "$REPO_DIR"/platform/secrets/do/*.sops.yaml; do
+for f in "$SECRETS_DIR"/*.sops.yaml; do
   python3 - "$f" <<'PY' && ok "$(basename "$f") encrypted in Git" || fail "$(basename "$f") has a plain-text value"
 import sys, yaml
 doc = yaml.safe_load(open(sys.argv[1]))

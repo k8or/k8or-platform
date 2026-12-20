@@ -1,0 +1,35 @@
+# An example deployment's values for the platform's root chart (platform/apps).
+# A real deployment keeps its own copy in its own repository and passes it to the root
+# Application; see Polyclave's deploy/do/platform-values.yaml for one in use.
+
+# this deployment itself: read by the platform's scripts (scripts/do/lib.sh, scripts/mirror)
+deployment:
+  name: myapp-platform                     # the root Application (scripts/do/42-deploy-platform.sh)
+  repoURL: https://github.com/example/myapp.git   # the repository holding this file
+  mirror:
+    org: example                           # ghcr.io/example/charts and ghcr.io/example/mirror
+    images: mirror/images.txt              # your own upstream images, besides the platform's
+    charts: deploy/apps/values.yaml        # your own chart pins (charts:)
+    values: deploy/values                  # your values for those charts (<name>.yaml)
+    localCharts:                           # your own charts, rendered to find their images
+      - deploy/charts/myapp
+
+cloud: do
+domain: example.com
+chartRegistry: ghcr.io/example/charts      # your mirror (scripts/mirror/mirror-artifacts.sh fills it)
+argocdLocalAdmin: false
+
+# your encrypted secrets (SopsSecrets), in your repository
+secrets:
+  repoURL: https://github.com/example/myapp.git
+  revision: main
+  path: deploy/secrets
+
+# your applications: each one is an app of apps in its own repository
+applications:
+  - name: myapp
+    repoURL: https://github.com/example/myapp.git
+    revision: main
+    path: deploy/apps
+    valuesObject:
+      domain: example.com

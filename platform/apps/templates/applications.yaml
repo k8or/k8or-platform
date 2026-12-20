@@ -1,0 +1,36 @@
+{{- /* The deployment's applications (.Values.applications): one Argo CD Application each, reading
+the application's own repository. They come after the platform. An application may list its own
+syncOptions (for example ServerSideApply=true, for large ConfigMaps). Deleting one from the list does not
+delete what it runs (no cascading finalizer): remove an application on purpose, not by accident. */}}
+{{- range .Values.applications }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .name }}
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: {{ .wave | default "5" | quote }}
+spec:
+  project: default
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  source:
+    repoURL: {{ .repoURL }}
+    targetRevision: {{ .revision | default "main" }}
+    path: {{ .path }}
+    {{- with .valuesObject }}
+    helm:
+      valuesObject:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    {{- with .syncOptions }}
+    syncOptions:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+{{- end }}

@@ -2,7 +2,7 @@
 
 **A Kubernetes platform you can run any application on: from Git, behind one front door, with a test for every release.**
 
-Website: [k8or.com](https://www.k8or.com) · License: Apache 2.0 · Author: Raj Mars Marni · Status: **being extracted, v0.1.0 coming**
+Website: [k8or.com](https://www.k8or.com/platform/) · License: Apache 2.0 · Author: Raj Mars Marni · Status: **v0.1.0**, running in production
 
 ---
 
@@ -21,15 +21,21 @@ k8or-platform is the platform layer under [Polyclave](https://github.com/polycla
 
 Every decision is written down in [`adr/`](adr/README.md), and every component came with an exit test (`scripts/do/*-verify-*.sh`).
 
+## Run your application on it
+
+Your application stays in its own repository. The platform reads one settings file, kept in a repository of your cluster's: your domain and registry, where your encrypted secrets are, and your applications, each an app of apps in its own repository. See [`examples/deploy-values.yaml`](examples/deploy-values.yaml).
+
+1. Clone this repository next to your cluster's settings repository and your applications.
+2. Name your settings file in `~/.polyclave/do.env`: `K8OR_DEPLOY=~/github/<your-cluster>/deploy/do/platform-values.yaml`.
+3. Build the cluster and deploy with the scripts in [`scripts/do/`](scripts/do/README.md), each of which says on its first line whether it reads or changes something. The guide: [`docs/deploy-do.md`](docs/deploy-do.md).
+
+A site at a domain of its own gets listeners and certificates from the Gateway through `gateway.sites` in the settings file.
+
 ## Status
 
-This repository was extracted from Polyclave on Dec 18, 2026, with the history of every file. Its next steps, in order:
+**v0.1.0** (Dec 20, 2026): extracted from Polyclave with the history of every file, deployment settings with neutral defaults, a site's own domain on the Gateway, and in production on DigitalOcean with [Polyclave](https://github.com/polyclave/polyclave) and k8or.com as its applications. What changed: [CHANGELOG.md](CHANGELOG.md).
 
-1. Make every Polyclave-specific value a setting with a neutral default, so a deployment brings its own domain, names, brand and applications.
-2. Polyclave becomes the first application deployed on it, pinning a platform version.
-3. Release **v0.1.0**, with a deployment guide for your own application at [k8or.com](https://www.k8or.com).
-
-Until then, the files still carry Polyclave's names and values.
+Still carrying Polyclave's names, and generalized next: the sign-in realm and its clients, the brand of the sign-in and status pages, the About page's addresses, and the model gateway's seats. The scripts that write a deployment's secrets live with the deployment for now.
 
 ## Where things are
 

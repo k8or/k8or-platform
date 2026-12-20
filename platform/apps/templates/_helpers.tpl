@@ -1,7 +1,9 @@
 {{/*
 polyclave.chartApp renders an Argo CD Application that installs a mirrored chart from
 .Values.chartRegistry, with values from this repo at the deployed revision:
-platform/values/<name>.yaml, then platform/values/<cloud>/<name>.yaml (if present).
+platform/values/<name>.yaml, then platform/values/<cloud>/<name>.yaml for an app called with
+"cloudValues" true. Every listed file must exist: a missing one stops the sync with an error,
+never a render with the chart's defaults (which would name objects differently and prune ours).
 */}}
 {{- define "polyclave.chartApp" -}}
 {{- $v := .root.Values -}}
@@ -27,10 +29,11 @@ spec:
       targetRevision: {{ .chart.version | quote }}
       helm:
         releaseName: {{ .release }}
-        ignoreMissingValueFiles: true
         valueFiles:
           - $values/platform/values/{{ .name }}.yaml
+          {{- if .cloudValues }}
           - $values/platform/values/{{ $v.cloud }}/{{ .name }}.yaml
+          {{- end }}
         {{- with .parameters }}
         parameters:
           {{- toYaml . | nindent 10 }}
@@ -97,6 +100,9 @@ spec:
       valuesObject:
         cloud: {{ $v.cloud }}
         domain: {{ $v.domain }}
+        {{- with .values }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
   syncPolicy:
     automated:
       prune: true
@@ -117,10 +123,13 @@ spec:
 
 {{/*
 polyclave.pathApp renders an Argo CD Application for plain manifests or a kustomization
-in this repo (no Helm values), for example vendored upstream manifests or encrypted secrets.
+(no Helm values), for example vendored upstream manifests in this repository, or a deployment's
+encrypted secrets in the deployment's repository (.repoURL and .revision; default: this one).
 */}}
 {{- define "polyclave.pathApp" -}}
 {{- $v := .root.Values -}}
+{{- $repo := .repoURL | default $v.git.repoURL -}}
+{{- $rev := .revision | default $v.git.revision -}}
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -136,8 +145,8 @@ spec:
     server: https://kubernetes.default.svc
     namespace: {{ .namespace }}
   source:
-    repoURL: {{ $v.git.repoURL }}
-    targetRevision: {{ $v.git.revision }}
+    repoURL: {{ $repo }}
+    targetRevision: {{ $rev }}
     path: {{ .path }}
   syncPolicy:
     automated:

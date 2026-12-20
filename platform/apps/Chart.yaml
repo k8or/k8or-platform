@@ -1,5 +1,5 @@
 apiVersion: v2
-name: polyclave-platform
-description: App of apps for the Polyclave platform. Renders one Argo CD Application per component.
+name: k8or-platform
+description: App of apps for the k8or platform. Renders one Argo CD Application per platform component, and one per application of the deployment.
 type: application
-version: 0.2.1
+version: 0.3.0

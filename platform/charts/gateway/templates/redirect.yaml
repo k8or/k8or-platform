@@ -11,6 +11,12 @@ spec:
       sectionName: http
     - name: polyclave
       sectionName: http-apex
+    {{- range .Values.sites }}
+    - name: polyclave
+      sectionName: http-{{ .name }}
+    - name: polyclave
+      sectionName: http-{{ .name }}-www
+    {{- end }}
   rules:
     - filters:
         - type: RequestRedirect
