@@ -1,7 +1,9 @@
 {{/*
 polyclave.chartApp renders an Argo CD Application that installs a mirrored chart from
 .Values.chartRegistry, with values from this repo at the deployed revision:
-platform/values/<name>.yaml, then platform/values/<cloud>/<name>.yaml (if present).
+platform/values/<name>.yaml, then platform/values/<cloud>/<name>.yaml for an app called with
+"cloudValues" true. Every listed file must exist: a missing one stops the sync with an error,
+never a render with the chart's defaults (which would name objects differently and prune ours).
 */}}
 {{- define "polyclave.chartApp" -}}
 {{- $v := .root.Values -}}
@@ -27,10 +29,11 @@ spec:
       targetRevision: {{ .chart.version | quote }}
       helm:
         releaseName: {{ .release }}
-        ignoreMissingValueFiles: true
         valueFiles:
           - $values/platform/values/{{ .name }}.yaml
+          {{- if .cloudValues }}
           - $values/platform/values/{{ $v.cloud }}/{{ .name }}.yaml
+          {{- end }}
         {{- with .parameters }}
         parameters:
           {{- toYaml . | nindent 10 }}
