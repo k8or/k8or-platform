@@ -19,3 +19,16 @@ config:
         type: Redis
         redis:
           url: ratelimit-redis.envoy-gateway-system.svc.cluster.local:6379
+
+# The chart's install-time setup objects (the certificate job's account and permissions, and the
+# topology webhook) are Helm hooks with no delete rule: they stay after every sync. Argo CD ignores
+# them when it judges sync, and never prunes them (the topology webhook is in use).
+certgen:
+  rbac:
+    annotations:
+      argocd.argoproj.io/compare-options: IgnoreExtraneous
+      argocd.argoproj.io/sync-options: Prune=false
+topologyInjector:
+  annotations:
+    argocd.argoproj.io/compare-options: IgnoreExtraneous
+    argocd.argoproj.io/sync-options: Prune=false

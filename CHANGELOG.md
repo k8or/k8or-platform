@@ -2,6 +2,11 @@
 
 Every release of k8or-platform, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Author: Raj Mars Marni.
 
+## [Unreleased]
+
+### Fixed
+- envoy-gateway stays Synced: the chart's install-time setup objects are ignored when Argo CD judges sync and never pruned, and the Application compares with a server-side diff, so the Gateway API's safe-upgrades policy no longer shows drift.
+
 ## [v0.1.0] - 2026-12-20
 
 The platform under Polyclave becomes its own project.
