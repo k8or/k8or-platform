@@ -14,6 +14,11 @@ metadata:
   namespace: argocd
   annotations:
     argocd.argoproj.io/sync-wave: {{ .wave | quote }}
+    {{- if .serverSideDiff }}
+    # Compare with the API server's own dry run, so fields it fills in with defaults (as in the
+    # Gateway API's safe-upgrades policy) are not reported as drift.
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+    {{- end }}
   {{- if .cascade }}
   finalizers:
     - resources-finalizer.argocd.argoproj.io
